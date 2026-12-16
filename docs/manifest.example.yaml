@@ -1,0 +1,18 @@
+# Manifest agent: hợp đồng giữa dev và nền tảng. Chốt trước 18/12/2026.
+name: invoice-extractor
+version: 1.2.0
+runtime: python3.12
+entrypoint: agent.main:run
+models:                       # nền tảng cấp quyền qua Model Gateway, dev không giữ key
+  - id: claude-sonnet-5-5
+    max_tokens_per_run: 200000
+connectors:                   # khách phải đồng ý từng scope khi thuê
+  - gmail.read
+  - gdrive.write
+resources: { cpu: 1, memory: 2Gi, timeout: 600s }
+pricing:
+  - plan: per_run
+    price_usd: 0.50
+  - plan: monthly
+    price_usd: 29
+eval: ./eval/cases.jsonl      # bắt buộc, dùng cho review tự động

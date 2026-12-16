@@ -1,0 +1,14 @@
+# Điền GitHub username của từng người thay cho tên, ví dụ @tan-github.
+# GitHub sẽ tự gán người review theo thư mục.
+# /services/api/app/modules/identity/  @Tan
+# /services/api/app/modules/registry/  @Tan
+# /services/api/app/modules/rental/    @Tan
+# /services/api/app/modules/billing/   @Tan
+# /services/api/app/modules/catalog/   @Thach
+# /services/runner/                    @Chau
+# /infra/                              @Chau
+# /services/gateway/                   @Tam
+# /packages/sdk-python/                @Tam
+# /agents/                             @Tam
+# /apps/web/                           @Thach
+# /docs/adr/                           @Duy

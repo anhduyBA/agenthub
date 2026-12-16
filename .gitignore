@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Node
+node_modules/
+.next/
+out/
+
+# Bí mật và môi trường: không bao giờ commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Editor, hệ điều hành
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+~$*
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
