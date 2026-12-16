@@ -4,7 +4,7 @@ Nền tảng thuê và cho thuê AI agent. Dev đẩy agent lên, nền tảng h
 
 Dự án dự thi **Hong Kong AI Agents Challenge 2026–2027**. Hạn nộp hồ sơ vòng loại: **3/1/2027**.
 
-Tài liệu thiết kế đầy đủ: `docs/AgentHub - Thiet ke he thong va chia viec.docx`.
+Tài liệu thiết kế đầy đủ: `docs/AgentHub - Thiet ke he thong va chia viec.docx`. Bảng chia việc riêng: `docs/AgentHub - Chia viec theo module.docx`.
 
 ## Cấu trúc repo
 
@@ -15,7 +15,7 @@ agenthub/
   services/runner/      # orchestrator + sandbox runtime               (Châu)
   services/gateway/     # model gateway + connector hub (MCP)          (Tâm)
   packages/sdk-python/  # SDK + CLI cho dev: agenthub push             (Tâm)
-  agents/examples/      # agent mẫu                                    (Tâm)
+  agents/examples/      # agent mẫu                                    (Duy)
   infra/                # docker-compose, terraform                   (Châu)
   docs/adr/             # quyết định kiến trúc                         (Duy)
 ```
@@ -34,7 +34,8 @@ agenthub/
 | Observability & Trust | Châu | Duy | `infra`, dùng chung |
 | Model Gateway | Tâm | Châu | `services/gateway` |
 | Connector Hub (MCP) | Tâm | Tân | `services/gateway` |
-| Review & Eval | Tâm | Châu | `services/runner`, `services/api` |
+| Review & Eval | Duy | Tâm | `services/runner`, `services/api` |
+| Agent mẫu | Duy | Tâm | `agents/examples` |
 | SDK + CLI | Tâm | Thạch | `packages/sdk-python` |
 | Web app | Thạch | Tân | `apps/web` |
 | Tích hợp end-to-end, demo | Duy | Cả nhóm | `tests/e2e` |
