@@ -1,0 +1,4 @@
+# Dùng lại project và volume đã tạo bằng lệnh chạy trong thư mục infra.
+name: infra
+include:
+  - infra/docker-compose.yml
