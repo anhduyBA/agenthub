@@ -1,44 +1,28 @@
 # AgentHub
 
-Nền tảng thuê và cho thuê AI agent. Dev đẩy agent lên, nền tảng host agent trong sandbox, cấp sẵn model và connector, giữ tiền của khách (escrow) và chia doanh thu cho dev.
+Nền tảng trung gian để developer đăng AI agent và end user thuê agent theo tác vụ hoặc thời gian. Thiết kế mới đề xuất agent, model và connector chạy trên máy/VM của developer; AgentHub vận hành marketplace, kết nối, cấp quyền, thanh toán qua đối tác và chia doanh thu. Xem [kế hoạch tổng thể, kiến trúc và SRS](docs/AGENTHUB_PLATFORM_PLAN.md).
 
 Dự án dự thi **Hong Kong AI Agents Challenge 2026–2027**. Hạn nộp hồ sơ vòng loại: **3/1/2027**.
 
-Tài liệu thiết kế đầy đủ: `docs/AgentHub - Thiet ke he thong va chia viec.docx`. Bảng chia việc riêng: `docs/AgentHub - Chia viec theo module.docx`.
+Hai file `.docx` trong `docs/` và `docs/manifest.example.yaml` mô tả phương án cũ, nơi nền tảng tự host agent. Kế hoạch Markdown mới là bản đề xuất để nhóm 4 developer chốt trước khi tiếp tục triển khai.
 
 ## Cấu trúc repo
 
 ```
 agenthub/
-  apps/web/             # Next.js: marketplace + dev console          (Thạch)
-  services/api/         # FastAPI modular monolith (control plane)     (Tân, Thạch)
-  services/runner/      # orchestrator + sandbox runtime               (Châu)
-  services/gateway/     # model gateway + connector hub (MCP)          (Tâm)
-  packages/sdk-python/  # SDK + CLI cho dev: agenthub push             (Tâm)
-  agents/examples/      # agent mẫu                                    (Duy)
-  infra/                # docker-compose, terraform                   (Châu)
-  docs/adr/             # quyết định kiến trúc                         (Duy)
+  apps/web/             # marketplace + dev/end-user console
+  services/api/         # FastAPI modular monolith (control plane)
+  services/runner/      # đề xuất: dispatch + relay tới Developer Host
+  services/gateway/     # đề xuất: connector credential broker
+  packages/sdk-python/  # đề xuất: SDK/CLI + Developer Host
+  agents/examples/      # agent mẫu
+  infra/                # Docker Compose, Jenkins, triển khai
+  docs/adr/             # quyết định kiến trúc
 ```
 
-## Chia việc theo module
+## Tình trạng hiện tại
 
-| Module | Phụ trách | Review | Thư mục |
-| --- | --- | --- | --- |
-| Identity & Org | Tân | Thạch | `services/api/app/modules/identity` |
-| Agent Registry | Tân | Tâm | `services/api/app/modules/registry` |
-| Rental & Contract | Tân | Châu | `services/api/app/modules/rental` |
-| Billing & Usage | Tân | Duy | `services/api/app/modules/billing` |
-| Catalog & Search | Thạch | Tân | `services/api/app/modules/catalog` |
-| Orchestrator | Châu | Tân | `services/runner` |
-| Sandbox Runtime | Châu | Tâm | `services/runner` |
-| Observability & Trust | Châu | Duy | `infra`, dùng chung |
-| Model Gateway | Tâm | Châu | `services/gateway` |
-| Connector Hub (MCP) | Tâm | Tân | `services/gateway` |
-| Review & Eval | Duy | Tâm | `services/runner`, `services/api` |
-| Agent mẫu | Duy | Tâm | `agents/examples` |
-| SDK + CLI | Tâm | Thạch | `packages/sdk-python` |
-| Web app | Thạch | Tân | `apps/web` |
-| Tích hợp end-to-end, demo | Duy | Cả nhóm | `tests/e2e` |
+Repository mới chạy API `/health`, PostgreSQL/pgvector, Redis, MinIO và các bài test hạ tầng. Marketplace, thanh toán, Developer Host, relay và connector chưa được xây dựng. [Bốn module lớn, người phụ trách và lộ trình](docs/AGENTHUB_PLATFORM_PLAN.md#7-kế-hoạch-triển-khai-theo-giai-đoạn) nằm trong bản kế hoạch.
 
 ## Chạy local
 

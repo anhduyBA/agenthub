@@ -1,4 +1,5 @@
-# Manifest agent: hợp đồng giữa dev và nền tảng. Chốt trước 18/12/2026.
+# Ví dụ manifest của thiết kế cũ (platform-hosted). Không dùng cho code mới;
+# xem schema v1alpha1 đề xuất trong docs/AGENTHUB_PLATFORM_PLAN.md.
 name: invoice-extractor
 version: 1.2.0
 runtime: python3.12
