@@ -18,3 +18,16 @@ docker compose -f infra/docker-compose.yml exec postgres sh -c 'psql -U "$POSTGR
 ```
 
 Dùng `docker compose -f infra/docker-compose.yml logs --tail 80` để xem lỗi và `docker compose -f infra/docker-compose.yml down` để dừng dịch vụ, giữ lại dữ liệu.
+
+## Lint và test
+
+Sau khi các dịch vụ sẵn sàng, kích hoạt môi trường ảo Python 3.12 rồi chạy ở thư mục gốc.
+
+```sh
+python -m pip install -r requirements-dev.txt
+ruff check .
+ruff format --check .
+python -m pytest -q
+```
+
+Các bài test kiểm tra phép tính khoảng cách vector trong PostgreSQL, ghi đọc một khóa Redis tạm và xác thực để liệt kê bucket MinIO.
