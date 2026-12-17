@@ -42,12 +42,14 @@ agenthub/
 
 ## Chạy local
 
-```
-cd infra
-docker compose up -d
+Mở Docker Desktop ở chế độ Linux containers. Từ thư mục gốc của repo, chạy:
+
+```sh
+docker compose up -d --wait --wait-timeout 90
+docker compose ps
 ```
 
-Lệnh trên dựng PostgreSQL (pgvector), Redis và MinIO. Code của từng service sẽ được thêm vào compose khi có.
+Đợi PostgreSQL (pgvector), Redis và MinIO cùng báo `healthy`. Có thể dùng ngay cấu hình mặc định hoặc tạo `.env` từ `.env.example` trước lần chạy đầu tiên. Xem [hướng dẫn Docker Compose](infra/README.md) để đổi cổng, kiểm tra kết nối và xử lý lỗi.
 
 ## Quy trình git
 
