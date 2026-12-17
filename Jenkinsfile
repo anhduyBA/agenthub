@@ -1,37 +1,74 @@
 pipeline {
-    agent { label 'agenthub-python' }
+    agent { label 'built-in' }
+
     options {
         disableConcurrentBuilds()
-        skipDefaultCheckout()
-        timeout(time: 15, unit: 'MINUTES')
+        skipDefaultCheckout(true)
+        timeout(time: 30, unit: 'MINUTES')
         buildDiscarder(logRotator(numToKeepStr: '20'))
+        timestamps()
     }
+
     triggers { pollSCM('H/5 * * * *') }
+
     stages {
         stage('Checkout') {
             steps {
-                deleteDir()
                 checkout scm
             }
         }
-        stage('Dependencies') {
+
+        stage('Validate') {
             steps {
-                sh 'python3.12 -m venv .venv'
-                sh '.venv/bin/python -m pip install --disable-pip-version-check -r requirements-dev.txt'
+                withCredentials([file(credentialsId: 'agenthub-env', variable: 'AGENTHUB_ENV_FILE')]) {
+                    sh '''
+                        set -eu
+                        docker version
+                        docker compose version
+                        docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml config --quiet
+                    '''
+                }
             }
         }
-        stage('Lint') {
+
+        stage('Build') {
             steps {
-                sh '.venv/bin/ruff check .'
-                sh '.venv/bin/ruff format --check .'
+                withCredentials([file(credentialsId: 'agenthub-env', variable: 'AGENTHUB_ENV_FILE')]) {
+                    sh 'docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml build api test'
+                }
             }
         }
+
+        stage('Start dependencies') {
+            steps {
+                withCredentials([file(credentialsId: 'agenthub-env', variable: 'AGENTHUB_ENV_FILE')]) {
+                    sh '''
+                        set -eu
+                        docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml up -d --wait --wait-timeout 180 postgres redis minio
+                        docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/init-vector.sql'
+                    '''
+                }
+            }
+        }
+
         stage('Test') {
             steps {
-                sh '.venv/bin/python -m pytest -q --junitxml=reports/pytest.xml'
+                withCredentials([file(credentialsId: 'agenthub-env', variable: 'AGENTHUB_ENV_FILE')]) {
+                    sh 'docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml run --rm --no-deps test'
+                }
             }
-            post {
-                always { junit 'reports/pytest.xml' }
+        }
+
+        stage('Deploy and verify') {
+            steps {
+                withCredentials([file(credentialsId: 'agenthub-env', variable: 'AGENTHUB_ENV_FILE')]) {
+                    sh '''
+                        set -eu
+                        docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml up -d --wait --wait-timeout 180 api
+                        docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml exec -T api python -c "import urllib.request; assert urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5).status == 200"
+                        docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml ps
+                    '''
+                }
             }
         }
     }

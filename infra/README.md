@@ -1,64 +1,39 @@
-# Hạ tầng (Châu)
+# Docker Compose và Jenkins
 
-## Chạy local
+## Chạy trên máy local hoặc server
 
-Chạy từ thư mục gốc của repo với Docker Compose v2 và Linux containers. Để tùy chỉnh tài khoản, sao chép `.env.example` thành `.env` trước lần chạy đầu tiên. PostgreSQL chỉ khởi tạo tài khoản và database khi tạo volume mới.
+Chạy từ thư mục gốc repository. Tạo `.env` từ `.env.example`, điền mật khẩu PostgreSQL và MinIO trước khi khởi động.
 
-```sh
-docker compose -f infra/docker-compose.yml up -d --wait --wait-timeout 90
-docker compose -f infra/docker-compose.yml ps
+```bash
+cp .env.example .env
+# Điền POSTGRES_PASSWORD và MINIO_ROOT_PASSWORD trong .env
+docker compose --env-file .env -f infra/docker-compose.yml up -d --build --wait
+curl http://localhost:8000/health
 ```
 
-Cả ba dịch vụ cần báo `healthy`. Trên `127.0.0.1`, PostgreSQL dùng cổng 5432, Redis dùng 6379 và MinIO dùng 9000 với [console ở cổng 9001](http://127.0.0.1:9001).
+Compose chạy API tối thiểu, PostgreSQL có pgvector, Redis và MinIO. API mặc định mở cổng 8000; các cổng hạ tầng chỉ lắng nghe trên `127.0.0.1`. Có thể đổi cổng bằng các biến trong `.env`. Dữ liệu của PostgreSQL, Redis và MinIO được giữ trong Docker volumes.
 
-Volume PostgreSQL mới tự bật pgvector. Nếu volume cũ chưa có extension, chạy lệnh sau một lần.
+Để chạy bài kiểm tra hạ tầng trong container trên cùng mạng Compose:
 
-```sh
-docker compose -f infra/docker-compose.yml exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/init-vector.sql'
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml build test
+docker compose --env-file .env -f infra/docker-compose.yml run --rm test
 ```
 
-Dùng `docker compose -f infra/docker-compose.yml logs --tail 80` để xem lỗi và `docker compose -f infra/docker-compose.yml down` để dừng dịch vụ, giữ lại dữ liệu.
+Container test chạy Ruff và pytest. Các bài test xác nhận phép tính vector trong PostgreSQL, ghi đọc Redis và truy cập MinIO bằng tài khoản đã cấu hình. Nếu PostgreSQL volume cũ chưa có extension vector, chạy một lần:
 
-## Lint và test
-
-Sau khi các dịch vụ sẵn sàng, kích hoạt môi trường ảo Python 3.12 rồi chạy ở thư mục gốc.
-
-```sh
-python -m pip install -r requirements-dev.txt
-ruff check .
-ruff format --check .
-python -m pytest -q
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/init-vector.sql'
 ```
 
-Các bài test kiểm tra phép tính khoảng cách vector trong PostgreSQL, ghi đọc một khóa Redis tạm và xác thực để liệt kê bucket MinIO.
+`docker compose --env-file .env -f infra/docker-compose.yml down` dừng container và giữ các volumes.
 
-## Jenkins CI
+## Jenkins trên built-in node
 
-Dùng Docker Compose 2.24.4 trở lên để hỗ trợ ghi đè danh sách cổng. Chạy từ thư mục gốc của repo.
+1. Trên Jenkins server, bật ít nhất một executor cho **Built-In Node**. Cài Git, Docker Engine và Docker Compose CLI plugin (`docker compose`); tài khoản chạy Jenkins cần truy cập Docker daemon. Jenkins cần Pipeline và Credentials Binding plugins. Không cần tạo node riêng. Nếu Jenkins vẫn dùng nhãn `master`, đổi `built-in` trong `Jenkinsfile` thành `master`.
+2. Tạo Jenkins credential loại **Secret file** có ID `agenthub-env`. Nội dung file dựa trên `.env.example`, với `POSTGRES_PASSWORD` và `MINIO_ROOT_PASSWORD` thực. File này không được commit vào Git.
+3. Đẩy nhánh `longt` lên GitHub. Tạo job **Pipeline** với **Pipeline script from SCM**: Git URL `https://github.com/anhduyBA/agenthub.git`, branch `*/longt`, script path `Jenkinsfile`. Chạy **Build Now** lần đầu; pipeline sẽ kiểm tra Git khoảng mỗi 5 phút để chạy khi có commit mới.
 
-```sh
-docker compose --env-file .env.example -p agenthub-ci -f infra/docker-compose.yml -f infra/compose.jenkins.yml up -d --build --wait --wait-timeout 180
-```
+Pipeline checkout mã, kiểm tra Compose, build image API và test, khởi động các dịch vụ dữ liệu, chạy Ruff và pytest trong container, sau đó triển khai API và kiểm tra `/health`. Compose project luôn có tên `agenthub`, nên các lần chạy tiếp theo cập nhật cùng bộ container và giữ dữ liệu.
 
-Controller chỉ lắng nghe tại [localhost:8080](http://localhost:8080/) trên máy chủ. Đăng nhập bằng tài khoản `admin`. Lấy mật khẩu khởi tạo trên máy chạy Docker bằng lệnh sau.
-
-```sh
-docker exec agenthub-ci-jenkins-1 cat /var/jenkins_home/secrets/agenthub-admin
-```
-
-Sau khi đổi mật khẩu trong Jenkins, dùng mật khẩu mới cho những lần đăng nhập sau. Volume `jenkins_home` lưu tài khoản, cấu hình và lịch sử build.
-
-### Chạy và xem kết quả
-
-Job [AgentHub-CI](http://localhost:8080/job/AgentHub-CI/) tự chạy khi khởi tạo. Jenkins kiểm tra nhánh `codex/chau-platform-v2` trên GitHub khoảng mỗi 5 phút và build khi có commit mới. Dùng **Build Now** để chạy ngay. Chọn **Console Output** để xem lỗi Ruff hoặc **Test Result** để xem báo cáo JUnit của pytest.
-
-Controller điều phối job, agent `agenthub-python` lấy code, tạo môi trường Python 3.12 mới, cài `requirements-dev.txt`, kiểm tra lint, định dạng và chạy test. Agent kết nối controller qua WebSocket nội bộ. Các dịch vụ dữ liệu của CI chỉ mở cổng trong mạng Docker của `agenthub-ci`.
-
-Để theo dõi nhánh khác, đặt biến môi trường `AGENTHUB_BRANCH` rồi chạy lại lệnh khởi động. Cấu hình khởi tạo trong `infra/jenkins/bootstrap.groovy` đồng bộ nguồn Git của job mỗi khi controller khởi động. Cơ chế Poll SCM cho phép chạy CI qua localhost mà không cần tên miền hay webhook.
-
-### Kiểm tra và dừng CI
-
-```sh
-docker compose --env-file .env.example -p agenthub-ci -f infra/docker-compose.yml -f infra/compose.jenkins.yml logs --tail 60 jenkins agent
-docker compose --env-file .env.example -p agenthub-ci -f infra/docker-compose.yml -f infra/compose.jenkins.yml down
-```
+Repository hiện chưa có ứng dụng web, runner hoặc gateway. Pipeline chỉ triển khai API `/health` và ba dịch vụ dữ liệu cho đến khi mã của các thành phần đó được thêm vào.

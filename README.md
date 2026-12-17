@@ -42,17 +42,20 @@ agenthub/
 
 ## Chạy local
 
-Từ thư mục gốc của repo, chạy với Docker Compose v2 trở lên (Linux containers).
+Từ thư mục gốc của repo, tạo `.env` với mật khẩu PostgreSQL và MinIO rồi chạy Docker Compose.
 
-```sh
-docker compose -f infra/docker-compose.yml up -d --wait --wait-timeout 90
+```bash
+cp .env.example .env
+# Điền POSTGRES_PASSWORD và MINIO_ROOT_PASSWORD trong .env
+docker compose --env-file .env -f infra/docker-compose.yml up -d --build --wait
+curl http://localhost:8000/health
 ```
 
-Lệnh trên đợi PostgreSQL (pgvector), Redis và MinIO sẵn sàng. Xem [hướng dẫn hạ tầng](infra/README.md) để cấu hình môi trường và kiểm tra dịch vụ.
+Compose chạy PostgreSQL (pgvector), Redis, MinIO và API FastAPI tối thiểu. API hiện chỉ có `/health`; web, runner và gateway chưa có mã chạy. Xem [hướng dẫn hạ tầng](infra/README.md) để chạy test và triển khai Jenkins.
 
-## Jenkins CI
+## Jenkins CI/CD
 
-[AgentHub-CI](http://localhost:8080/job/AgentHub-CI/) chạy Ruff và pytest theo [Jenkinsfile](Jenkinsfile). Xem [cách khởi động và đăng nhập](infra/README.md#jenkins-ci). Môi trường CI dùng mạng và volume riêng để có thể chạy song song với môi trường local.
+[Jenkinsfile](Jenkinsfile) chạy trên built-in node của Jenkins, build container, chạy Ruff và pytest, rồi triển khai API khi kiểm tra đạt. Xem [cách cấu hình Jenkins server](infra/README.md#jenkins-trên-built-in-node).
 
 ## Quy trình git
 
