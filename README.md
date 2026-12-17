@@ -50,6 +50,10 @@ docker compose -f infra/docker-compose.yml up -d --wait --wait-timeout 90
 
 Lệnh trên đợi PostgreSQL (pgvector), Redis và MinIO sẵn sàng. Xem [hướng dẫn hạ tầng](infra/README.md) để cấu hình môi trường và kiểm tra dịch vụ.
 
+## Jenkins CI
+
+[AgentHub-CI](http://localhost:8080/job/AgentHub-CI/) chạy Ruff và pytest theo [Jenkinsfile](Jenkinsfile). Xem [cách khởi động và đăng nhập](infra/README.md#jenkins-ci). Môi trường CI dùng mạng và volume riêng để có thể chạy song song với môi trường local.
+
 ## Quy trình git
 
 1. Mỗi task trên GitHub Projects tối đa 2 ngày, có mô tả và tiêu chí nghiệm thu.
