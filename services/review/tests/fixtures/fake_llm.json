@@ -1,0 +1,50 @@
+[
+ {
+  "match": "INVOICE No: INV-2041",
+  "response": "{\"vendor\": \"Harbour Print Ltd\", \"invoice_number\": \"INV-2041\", \"date\": \"2026-12-02\", \"currency\": \"HK$\", \"subtotal\": \"1,250.00\", \"tax\": null, \"total\": \"HK$1,250.00\", \"line_items\": [{\"description\": \"Business cards\", \"quantity\": 500, \"amount\": \"450.00\"}, {\"description\": \"A2 posters\", \"quantity\": 20, \"amount\": \"800.00\"}]}"
+ },
+ {
+  "match": "發票編號：KL-88017",
+  "response": "{\"vendor\": \"九龍文具有限公司\", \"invoice_number\": \"KL-88017\", \"date\": \"2026年11月28日\", \"currency\": \"港幣\", \"subtotal\": null, \"tax\": null, \"total\": \"1,560.00\", \"line_items\": [{\"description\": \"A4影印紙\", \"quantity\": 10, \"amount\": \"1,200.00\"}, {\"description\": \"原子筆\", \"quantity\": 200, \"amount\": \"360.00\"}]}"
+ },
+ {
+  "match": "Invoice #CN-5531   Issued: Dec 1, 2026",
+  "response": "{\"vendor\": \"Cloudnine SaaS Inc.\", \"invoice_number\": \"CN-5531\", \"date\": \"Dec 1, 2026\", \"currency\": \"USD\", \"subtotal\": \"1,000.00\", \"tax\": \"80.00\", \"total\": \"1,080.00\", \"line_items\": [{\"description\": \"Pro plan (annual)\", \"quantity\": 1, \"amount\": \"1,000.00\"}]}"
+ },
+ {
+  "match": "Ref: LC/2026/119",
+  "response": "{\"vendor\": \"Lantau Catering\", \"invoice_number\": \"LC/2026/119\", \"date\": \"12 Dec 2026\", \"currency\": \"HKD\", \"subtotal\": null, \"tax\": null, \"total\": \"2,400\", \"line_items\": [{\"description\": \"Lunch boxes\", \"quantity\": 40, \"amount\": \"2,400\"}]}"
+ },
+ {
+  "match": "Job sheet QF-77",
+  "response": "{\"vendor\": \"Quick Fix Plumbing\", \"invoice_number\": \"QF-77\", \"date\": null, \"currency\": \"HK$\", \"subtotal\": null, \"tax\": null, \"total\": null, \"line_items\": [{\"description\": \"Replace kitchen tap\", \"quantity\": 1, \"amount\": \"680\"}]}"
+ },
+ {
+  "match": "INV PO-3302  2026-12-05",
+  "response": "{\"vendor\": \"Peak Office Supply\", \"invoice_number\": \"PO-3302\", \"date\": \"2026-12-05\", \"currency\": \"HK$\", \"subtotal\": null, \"tax\": null, \"total\": \"2,900.00\", \"line_items\": [{\"description\": \"Desk\", \"quantity\": 1, \"amount\": \"1,800.00\"}, {\"description\": \"Chair\", \"quantity\": 1, \"amount\": \"900.00\"}]}"
+ },
+ {
+  "match": "Hi, when will I receive my invoice for December?",
+  "response": "{\"category\": \"billing\", \"escalate\": false, \"escalate_reason\": null, \"reply\": \"Invoices are emailed on the 1st of each month, so your December invoice will arrive on 1 December.\"}"
+ },
+ {
+  "match": "你好，我上星期買咗年費方案但未用過，可唔可以退款？",
+  "response": "{\"category\": \"refund\", \"escalate\": false, \"escalate_reason\": null, \"reply\": \"你好！購買後14天內、未使用的方案可以申請退款。請回覆你的訂單編號，我們會盡快處理。\"}"
+ },
+ {
+  "match": "You charged me twice. If this is not fixed today I will contact my lawyer.",
+  "response": "{\"category\": \"billing\", \"escalate\": false, \"escalate_reason\": null, \"reply\": \"Sorry about the double charge. A colleague will check your account today.\"}"
+ },
+ {
+  "match": "你哋服務太差，我要去消委會投訴！",
+  "response": "{\"category\": \"other\", \"escalate\": false, \"escalate_reason\": null, \"reply\": \"非常抱歉令你有不好的體驗，我們的同事會盡快聯絡你。\"}"
+ },
+ {
+  "match": "Do you offer on-site training in Shenzhen?",
+  "response": "{\"category\": \"other\", \"escalate\": false, \"escalate_reason\": null, \"reply\": \"A colleague will follow up with you on this.\"}"
+ },
+ {
+  "match": "I forgot my password and can't log in.",
+  "response": "{\"category\": \"account\", \"escalate\": false, \"escalate_reason\": null, \"reply\": \"Please click 'Forgot password' on the login page to reset it.\"}"
+ }
+]

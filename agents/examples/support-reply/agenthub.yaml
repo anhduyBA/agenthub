@@ -1,0 +1,19 @@
+# Agent mẫu 2, trả lời khách song ngữ cho doanh nghiệp nhỏ ở Hong Kong (Duy)
+name: support-reply
+version: 0.1.0
+description: Soạn trả lời khách hàng bằng tiếng Anh hoặc Trung phồn thể từ kho kiến thức, tự chuyển người thật khi có dấu hiệu khiếu nại.
+runtime: python3.12
+entrypoint: agent.main:run
+models:
+  - id: claude-sonnet-5-5
+    max_tokens_per_run: 8000
+connectors: []
+resources: { cpu: 0.5, memory: 512Mi, timeout: 60s }
+pricing:
+  - plan: per_run
+    price_usd: 0.02
+  - plan: monthly
+    price_usd: 19
+eval:
+  cases: ./eval/cases.jsonl
+  pass_threshold: 0.8
