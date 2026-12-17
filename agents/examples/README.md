@@ -33,6 +33,8 @@ Build image: `docker build -t invoice-extractor:0.1.0 agents/examples/invoice-ex
 
 Trong lúc chờ Model Gateway của Tâm, dùng LiteLLM chạy trên máy. Tên model trùng với manifest, nên đổi sang gateway thật chỉ cần đổi `AGENTHUB_GATEWAY_URL`.
 
-1. Sao chép `.env.example` thành `.env` ở gốc repo, điền `ANTHROPIC_API_KEY`.
+1. Sao chép `.env.example` thành `.env` ở gốc repo. Điền `GEMINI_API_KEY` (miễn phí, lấy ở https://aistudio.google.com/apikey) hoặc `ANTHROPIC_API_KEY` (trả phí).
 2. Cửa sổ 1: `.\scripts\dev-gateway.ps1`. Lần đầu script tự cài LiteLLM và tự sinh `LITELLM_MASTER_KEY` vào `.env`. Gateway chỉ nghe trên `127.0.0.1:4000` và từ chối request không có khoá.
-3. Cửa sổ 2: `.\scripts\eval-live.ps1`. Báo cáo được ghi vào `reports/` (đã gitignore).
+3. Cửa sổ 2: `.\scripts\eval-live.ps1` chạy bằng Gemini miễn phí. Thêm `-Model claude-sonnet-5-5` để chạy bằng Claude. Báo cáo được ghi vào `reports/` (đã gitignore).
+
+Gói miễn phí của Gemini giới hạn số request mỗi phút, nên script chạy từng case một. Google có thể dùng dữ liệu gửi qua gói miễn phí để cải thiện sản phẩm: chỉ chạy dữ liệu mẫu, không dùng hoá đơn hay tin nhắn thật của khách.

@@ -1,5 +1,8 @@
 ﻿# Chạy Review & Eval cho 2 agent mẫu với model thật qua gateway tạm.
 # Cần chạy .\scripts\dev-gateway.ps1 ở một cửa sổ khác trước.
+# Dùng: .\scripts\eval-live.ps1                         (mặc định Gemini miễn phí)
+#       .\scripts\eval-live.ps1 -Model claude-sonnet-5-5   (model trong manifest, trả phí)
+param([string]$Model = "gemini-flash", [int]$Workers = 1)
 $root = Split-Path -Parent $PSScriptRoot
 function Import-DotEnv($path) {
     if (-not (Test-Path $path)) { return }
@@ -16,5 +19,5 @@ $env:AGENTHUB_GATEWAY_URL = if ($env:AGENTHUB_GATEWAY_URL) { $env:AGENTHUB_GATEW
 $py = Join-Path $root ".venv\Scripts\python.exe"
 New-Item -ItemType Directory -Force (Join-Path $root "reports") | Out-Null
 foreach ($a in "invoice-extractor", "support-reply") {
-    & $py -m agenthub_review (Join-Path $root "agents\examples\$a") --workers 2 --out (Join-Path $root "reports\$a.json")
+    & $py -m agenthub_review (Join-Path $root "agents\examples\$a") --model $Model --workers $Workers --out (Join-Path $root "reports\$a.json")
 }

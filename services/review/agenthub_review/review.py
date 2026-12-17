@@ -20,7 +20,8 @@ from .scan import ScanPolicy, scan_image
 
 def review_agent(agent_dir: str | Path, *, image: str | None = None, executor: Executor | str = "local",
                  require_scan: bool = False, scan_policy: ScanPolicy | None = None,
-                 skip_scan: bool = False, workers: int = 4) -> ReviewReport:
+                 skip_scan: bool = False, workers: int = 4, model: str | None = None) -> ReviewReport:
+    """`model` thay model trong manifest khi chạy eval, ví dụ dùng model miễn phí lúc dev."""
     started = datetime.now(timezone.utc)
     agent_dir = Path(agent_dir)
     mf, issues = load_manifest(agent_dir)
@@ -28,6 +29,7 @@ def review_agent(agent_dir: str | Path, *, image: str | None = None, executor: E
 
     def done(verdict):
         return ReviewReport(agent=mf.name if mf else None, version=mf.version if mf else None,
+                            model=(model or mf.model) if mf else None,
                             verdict=verdict, issues=issues, scan=scan, eval=evals,
                             started_at=started, finished_at=datetime.now(timezone.utc))
 
@@ -54,12 +56,12 @@ def review_agent(agent_dir: str | Path, *, image: str | None = None, executor: E
     # Eval
     if isinstance(executor, str):
         if executor == "local":
-            executor = LocalProcessExecutor(agent_dir, mf.model)
+            executor = LocalProcessExecutor(agent_dir, model or mf.model)
         elif executor == "docker":
             if not image:
                 raise ValueError("executor docker cần --image")
             res = mf.raw.get("resources") or {}
-            executor = DockerExecutor(image, mf.model, cpu=float(res.get("cpu", 1)),
+            executor = DockerExecutor(image, model or mf.model, cpu=float(res.get("cpu", 1)),
                                       memory_mi=parse_memory_mi(res.get("memory", "512Mi")) or 512)
         else:
             raise ValueError(f"executor không hỗ trợ: {executor}")

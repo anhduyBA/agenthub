@@ -52,6 +52,7 @@ class ScanSummary(BaseModel):
 class ReviewReport(BaseModel):
     agent: str | None
     version: str | None
+    model: str | None = None  # model thật sự dùng khi chạy eval
     verdict: Verdict
     issues: list[Issue]
     scan: ScanSummary | None = None

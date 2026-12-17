@@ -22,6 +22,7 @@ def main(argv=None) -> int:
     ap.add_argument("--max-critical", type=int, default=0)
     ap.add_argument("--max-high", type=int, default=5)
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--model", help="dùng model này thay model trong manifest, ví dụ gemini-flash")
     ap.add_argument("--out", type=Path, help="ghi báo cáo JSON ra file")
     args = ap.parse_args(argv)
     if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
@@ -31,12 +32,12 @@ def main(argv=None) -> int:
         report = review_agent(args.agent_dir, image=args.image, executor=args.executor,
                               require_scan=args.require_scan, skip_scan=args.skip_scan,
                               scan_policy=ScanPolicy(args.max_critical, args.max_high),
-                              workers=args.workers)
+                              workers=args.workers, model=args.model)
     except ValueError as e:
         print(f"lỗi: {e}", file=sys.stderr)
         return 2
 
-    print(f"{report.agent or '?'} {report.version or ''}: {ICON[report.verdict]}")
+    print(f"{report.agent or '?'} {report.version or ''} ({report.model or '?'}): {ICON[report.verdict]}")
     for i in report.issues:
         print(f"  [{i.severity}] {i.stage}/{i.code}: {i.message}")
     if report.eval:

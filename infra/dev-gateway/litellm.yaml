@@ -2,6 +2,12 @@
 # Tên model trùng với manifest agent, nên agent không phải sửa gì khi đổi sang gateway thật.
 # Key thật chỉ đọc từ biến môi trường của proxy, agent không bao giờ thấy.
 model_list:
+  # Gemini, gói miễn phí của Google AI Studio (key: GEMINI_API_KEY). Gói miễn phí giới hạn
+  # số request mỗi phút và Google có thể dùng dữ liệu gửi lên: chỉ dùng dữ liệu mẫu, không dùng dữ liệu khách thật.
+  - model_name: gemini-flash
+    litellm_params:
+      model: gemini/gemini-3.8-flash
+      api_key: os.environ/GEMINI_API_KEY
   - model_name: claude-sonnet-5-5
     litellm_params:
       model: anthropic/claude-sonnet-5-5

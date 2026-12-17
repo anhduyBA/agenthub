@@ -1,5 +1,5 @@
 ﻿# Chạy gateway tạm (LiteLLM) trên http://127.0.0.1:4000, chỉ nghe trên máy này.
-# Dùng: .\scripts\dev-gateway.ps1        (đọc ANTHROPIC_API_KEY từ file .env ở gốc repo)
+# Dùng: .\scripts\dev-gateway.ps1        (đọc key model từ file .env ở gốc repo)
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 function Import-DotEnv($path) {
@@ -12,8 +12,8 @@ function Import-DotEnv($path) {
 }
 $envFile = Join-Path $root ".env"
 Import-DotEnv $envFile
-if (-not $env:ANTHROPIC_API_KEY) {
-    Write-Error "Chưa có ANTHROPIC_API_KEY. Sao chép .env.example thành .env rồi điền key."
+if (-not $env:ANTHROPIC_API_KEY -and -not $env:GEMINI_API_KEY) {
+    Write-Error "Chưa có key model. Sao chép .env.example thành .env rồi điền GEMINI_API_KEY hoặc ANTHROPIC_API_KEY."
 }
 if (-not $env:LITELLM_MASTER_KEY) {
     # Khoá truy cập gateway, sinh ngẫu nhiên một lần và lưu vào .env (đã gitignore).

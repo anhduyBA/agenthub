@@ -23,6 +23,12 @@ def test_sample_agents_pass_eval(gateway, name):
     assert {r["model"] for r in gateway.requests} == {"claude-sonnet-5-5"}
 
 
+def test_model_override(gateway):
+    report = review_agent(EXAMPLES / "support-reply", model="gemini-flash")
+    assert report.model == "gemini-flash"
+    assert {r["model"] for r in gateway.requests} == {"gemini-flash"}
+
+
 def test_bad_model_output_is_rejected(gateway):
     gateway.override = "Sorry, I cannot help with that."
     report = review_agent(EXAMPLES / "invoice-extractor")
