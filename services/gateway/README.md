@@ -32,3 +32,13 @@ docker run --rm -p 127.0.0.1:8000:8000 agenthub-gateway:local
 ```
 
 Dùng lại lệnh curl ở trên để kiểm tra container. Nhấn Ctrl+C để dừng.
+
+## Kiểm tra luồng chat vòng loại
+
+```bash
+python -m pytest -q
+```
+
+Bộ test nạp client LLM từ hai agent mẫu, gửi request qua ứng dụng Gateway và dùng một upstream giả lập theo định dạng proxy LiteLLM. Test đối chiếu token run/eval, quyền gọi model, phản hồi chat và số token đã lưu trong SQLite. Nếu upstream thiếu usage, journal giữ lời gọi ở trạng thái chờ đối soát với hai trường token là NULL.
+
+`create_app` nhận ba thành phần để chạy thử độc lập gồm bảng token thử nghiệm theo dấu SHA-256, HTTP client trỏ tới proxy và SQLite journal. Test chạy bằng token mẫu và dữ liệu mẫu trong thư mục tạm. Khi chạy `app.main:app` theo hướng dẫn ở trên, health check hoạt động và chat trả 503 cho tới khi ứng dụng được cấp đủ ba thành phần. Tích hợp staging cần bên cấp token thật, proxy có cấu hình provider và giao diện gửi UsageEvent đã thống nhất với Billing.
