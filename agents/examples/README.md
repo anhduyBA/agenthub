@@ -28,3 +28,11 @@ Build image: `docker build -t invoice-extractor:0.1.0 agents/examples/invoice-ex
 ## Việc tiếp theo
 - 22/12: chạy eval với gateway thật của Tâm, sửa prompt đến khi đạt từ 80% trở lên.
 - Bán kết: `invoice-extractor` đọc file từ Google Drive qua Connector Hub (`gdrive.read`), thêm 1–3 agent.
+
+## Chạy eval với model thật (gateway tạm)
+
+Trong lúc chờ Model Gateway của Tâm, dùng LiteLLM chạy trên máy. Tên model trùng với manifest, nên đổi sang gateway thật chỉ cần đổi `AGENTHUB_GATEWAY_URL`.
+
+1. Sao chép `.env.example` thành `.env` ở gốc repo, điền `ANTHROPIC_API_KEY`.
+2. Cửa sổ 1: `.\scripts\dev-gateway.ps1`. Lần đầu script tự cài LiteLLM và tự sinh `LITELLM_MASTER_KEY` vào `.env`. Gateway chỉ nghe trên `127.0.0.1:4000` và từ chối request không có khoá.
+3. Cửa sổ 2: `.\scripts\eval-live.ps1`. Báo cáo được ghi vào `reports/` (đã gitignore).
