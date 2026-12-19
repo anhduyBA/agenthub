@@ -33,3 +33,6 @@ Thumbs.db
 .terraform/
 *.tfstate
 *.tfstate.*
+
+# Kế hoạch cá nhân trong repo
+/plan/
