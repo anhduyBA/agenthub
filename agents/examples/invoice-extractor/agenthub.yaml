@@ -1,0 +1,17 @@
+# Agent mẫu 1, ngách Tài chính & Kinh doanh (Duy)
+name: invoice-extractor
+version: 0.1.0
+description: Trích nhà cung cấp, số hoá đơn, ngày, tiền tệ, tổng và dòng hàng từ hoá đơn tiếng Anh hoặc Trung phồn thể.
+runtime: python3.12
+entrypoint: agent.main:run
+models:
+  - id: claude-sonnet-5-5
+    max_tokens_per_run: 20000
+connectors: []          # vòng loại: dán văn bản; bán kết: gdrive.read (Connector Hub của Tâm)
+resources: { cpu: 0.5, memory: 512Mi, timeout: 60s }
+pricing:
+  - plan: per_run
+    price_usd: 0.05
+eval:
+  cases: ./eval/cases.jsonl
+  pass_threshold: 0.8

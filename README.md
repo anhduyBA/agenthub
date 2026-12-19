@@ -14,6 +14,7 @@ agenthub/
   services/api/         # FastAPI modular monolith (control plane)     (Tân, Thạch)
   services/runner/      # orchestrator + sandbox runtime               (Châu)
   services/gateway/     # model gateway + connector hub (MCP)          (Tâm)
+  services/review/      # review & eval: manifest, Trivy, chạy eval    (Duy)
   packages/sdk-python/  # SDK + CLI cho dev: agenthub push             (Tâm)
   agents/examples/      # agent mẫu                                    (Duy)
   infra/                # docker-compose, terraform                   (Châu)
@@ -34,7 +35,7 @@ agenthub/
 | Observability & Trust | Châu | Duy | `infra`, dùng chung |
 | Model Gateway | Tâm | Châu | `services/gateway` |
 | Connector Hub (MCP) | Tâm | Tân | `services/gateway` |
-| Review & Eval | Duy | Tâm | `services/runner`, `services/api` |
+| Review & Eval | Duy | Tâm | `services/review` |
 | Agent mẫu | Duy | Tâm | `agents/examples` |
 | SDK + CLI | Tâm | Thạch | `packages/sdk-python` |
 | Web app | Thạch | Tân | `apps/web` |
