@@ -7,20 +7,18 @@ import threading
 import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import uvicorn
-import yaml
 from fastapi import FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
-from .scenario1 import ROOT, FRAME, Settings
+from .scenario1 import API, FRAME, Settings
 
 
 def example(path):
-    spec = yaml.safe_load(
-        (ROOT / "openapi/agenthub.v1.yaml").read_text(encoding="utf8")
-    )
-    return spec["paths"]["/v1/" + path]["get"]["responses"]["200"]["content"][
+    return API["paths"]["/v1/" + path]["get"]["responses"]["200"]["content"][
         "application/json"
     ]["example"]
 
@@ -28,7 +26,7 @@ def example(path):
 def application(settings):
     app = FastAPI()
     rental = example("rentals/{id}")
-    listing = example("agents")[0]
+    listing = example("agents")[0].copy()
     listing["online"] = False
     device = None
     run = {}
@@ -50,10 +48,23 @@ def application(settings):
             )
         )
 
+    @app.exception_handler(HTTPException)
+    async def http_error(request, exc):
+        return JSONResponse(
+            {"code": exc.detail, "message": "Request rejected"},
+            status_code=exc.status_code,
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request, exc):
+        return JSONResponse(
+            {"code": "invalid_request", "message": "Invalid request"}, status_code=422
+        )
+
     @app.middleware("http")
     async def authenticate(request, call_next):
-        from fastapi.responses import JSONResponse
-
+        if request.method == "GET" and request.url.path == "/v1/agents":
+            return await call_next(request)
         if request.headers.get("authorization") != "Bearer " + settings.renter_token:
             return JSONResponse(
                 {"code": "unauthorized", "message": "Session required"}, status_code=401
@@ -67,7 +78,7 @@ def application(settings):
     @app.get("/v1/rentals/{id}")
     async def snapshot(id: str):
         if id != settings.rental_id:
-            raise HTTPException(404)
+            raise HTTPException(404, "not_found")
         return rental
 
     @app.websocket("/v1/hosts/session")
@@ -102,14 +113,18 @@ def application(settings):
                 post("release", "reserved", "payer")
 
     @app.post("/v1/runs", status_code=202)
-    async def create(body: dict, idempotency_key: str = Header()):
+    async def create(body: dict, idempotency_key: UUID = Header()):
         if idempotency_key in requests:
             original, response = requests[idempotency_key]
             if original != body:
-                raise HTTPException(409)
+                raise HTTPException(409, "idempotency_conflict")
             return response
-        if run or not device or body["rental_id"] != settings.rental_id:
-            raise HTTPException(409)
+        if body.get("rental_id") != settings.rental_id or not isinstance(
+            body.get("input"), dict
+        ):
+            raise HTTPException(422, "invalid_request")
+        if run or not device:
+            raise HTTPException(409, "conflict")
         run.update(
             run_id=str(uuid4()),
             rental_id=settings.rental_id,
@@ -143,7 +158,7 @@ def application(settings):
     @app.get("/v1/runs/{id}")
     async def status(id: str):
         if id != run.get("run_id"):
-            raise HTTPException(404)
+            raise HTTPException(404, "not_found")
         return run
 
     @app.get("/v1/ledger")

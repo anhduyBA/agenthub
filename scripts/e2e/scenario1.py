@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 import httpx
+import yaml
 from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry
 from referencing.jsonschema import DRAFT202012
@@ -19,15 +20,26 @@ from websockets.sync.client import connect
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACTS = ROOT / "packages/contracts"
-FRAME_SCHEMA = json.loads((CONTRACTS / "run-message.v1.schema.json").read_text())
-ERROR_SCHEMA = json.loads((CONTRACTS / "error-code.v1.schema.json").read_text())
-FRAME = Draft202012Validator(
-    FRAME_SCHEMA,
-    registry=Registry().with_resource(
-        "error-code.v1.schema.json", DRAFT202012.create_resource(ERROR_SCHEMA)
-    ),
-    format_checker=FormatChecker(),
-)
+SPEC = ROOT / "openapi/agenthub.v1.yaml"
+API = yaml.safe_load(SPEC.read_text(encoding="utf8"))
+registry = Registry().with_resource(SPEC.as_uri(), DRAFT202012.create_resource(API))
+for path in CONTRACTS.glob("*.schema.json"):
+    registry = registry.with_resource(
+        path.as_uri(),
+        DRAFT202012.create_resource(json.loads(path.read_text(encoding="utf8"))),
+    )
+
+
+def validator(ref):
+    return Draft202012Validator(
+        {"$ref": ref}, registry=registry, format_checker=FormatChecker()
+    )
+
+
+FRAME = validator((CONTRACTS / "run-message.v1.schema.json").as_uri())
+RUN = validator(SPEC.as_uri() + "#/components/schemas/Run")
+RENTAL = validator(SPEC.as_uri() + "#/components/schemas/Rental")
+ENTRY = validator(SPEC.as_uri() + "#/components/schemas/LedgerEntry")
 
 
 @dataclass(frozen=True)
@@ -57,15 +69,21 @@ def check_ledger(entries, run_id, rental):
             "Foreign journal entry",
         )
         require(entry["currency"] == rental["price"]["currency"], "Wrong currency")
+        require(ENTRY.is_valid(entry), "Invalid ledger entry")
         totals = Counter()
+        accounts = {"debit": set(), "credit": set()}
         for posting in entry["postings"]:
             side, value = posting["side"], posting["amount_minor"]
             require(
                 side in ("debit", "credit") and type(value) is int and value > 0,
                 "Invalid posting",
             )
+            accounts[side].add(posting["account"])
             totals[side] += value
             net[posting["account"]] += value if side == "debit" else -value
+        require(
+            accounts["debit"].isdisjoint(accounts["credit"]), "Self-cancelling entry"
+        )
         require(
             totals == {"debit": amount, "credit": amount},
             "Unbalanced or wrong hold/release amount",
@@ -73,6 +91,37 @@ def check_ledger(entries, run_id, rental):
     require(
         len(net) >= 2 and all(value == 0 for value in net.values()),
         "Unreleased funds or revenue",
+    )
+
+
+def check_offer(offer, run_id, rental, payload):
+    require(FRAME.is_valid(offer), "Invalid offer frame")
+    require(
+        offer["type"] == "run.offer"
+        and offer["run_id"] == run_id
+        and offer["rental_id"] == rental["rental_id"]
+        and offer["agent_version_digest"] == rental["digest"]
+        and offer["input"] == payload["input"],
+        "Wrong offer",
+    )
+    sent, expiry, deadline = (
+        datetime.fromisoformat(offer[k])
+        for k in ("sent_at", "offer_expires_at", "deadline_at")
+    )
+    require(
+        0 < (expiry - sent).total_seconds() <= 10 and expiry <= deadline,
+        "Invalid offer or lease deadline",
+    )
+
+
+def check_pre_ack(run, run_id, rental_id):
+    require(RUN.is_valid(run), "Invalid run snapshot")
+    require(run["run_id"] == run_id and run["rental_id"] == rental_id, "Wrong run")
+    require(
+        run["started_at"] is None
+        and run["state"] in ("created", "offered", "unavailable")
+        and run["payment_status"] in ("pending", "held", "released"),
+        "Run accepted, executed or charged without ACK",
     )
 
 
@@ -89,12 +138,14 @@ def exercise(settings):
         base_url=base + "/v1/",
         headers={"Authorization": "Bearer " + settings.renter_token},
         timeout=5,
+        trust_env=False,
     ) as api:
 
         def get(path):
             return api.get(path).raise_for_status().json()
 
         rental = get("rentals/" + settings.rental_id)
+        require(RENTAL.is_valid(rental), "Invalid rental snapshot")
         require(
             rental["rental_id"] == settings.rental_id
             and rental["status"] == "active"
@@ -109,7 +160,9 @@ def exercise(settings):
         }
 
         def create():
-            return api.post("runs", headers=key, json=payload).raise_for_status().json()
+            response = api.post("runs", headers=key, json=payload).raise_for_status()
+            require(response.status_code == 202, "Expected HTTP 202")
+            return response.json()
 
         with connect(
             ws_url,
@@ -137,31 +190,17 @@ def exercise(settings):
                 time.sleep(0.1)
             run = create()
             run_id = run["run_id"]
-            offer = json.loads(device.recv(timeout=10))
-            FRAME.validate(offer)
-            require(
-                offer["type"] == "run.offer"
-                and offer["run_id"] == run_id
-                and offer["rental_id"] == settings.rental_id
-                and offer["agent_version_digest"] == digest,
-                "Wrong offer",
-            )
+            check_pre_ack(run, run_id, settings.rental_id)
+            message = device.recv(timeout=10)
+            require(isinstance(message, str), "Expected a WSS text frame")
+            check_offer(json.loads(message), run_id, rental, payload)
             # Intentionally send no run.accept and never invoke an adapter.
             print(f"run_id={run_id} received offer, disconnecting before ACK")
 
         until = time.monotonic() + 15
         while True:
             current = get("runs/" + run_id)
-            require(
-                current["run_id"] == run_id
-                and current["rental_id"] == settings.rental_id,
-                "Wrong run",
-            )
-            require(
-                current["started_at"] is None
-                and current["state"] in ("created", "offered", "unavailable"),
-                "Run accepted or executed without ACK",
-            )
+            check_pre_ack(current, run_id, settings.rental_id)
             if (
                 current["state"] == "unavailable"
                 and current["payment_status"] == "released"
@@ -169,7 +208,15 @@ def exercise(settings):
                 break
             require(time.monotonic() < until, "No unavailable/released outcome")
             time.sleep(0.2)
-        require(create()["run_id"] == run_id, "Retry created a second run")
+        require(create() == run, "Retry changed the original POST outcome")
+        changed = {**payload, "input": {"text": "Different synthetic invoice"}}
+        conflict = api.post("runs", headers=key, json=changed)
+        require(
+            conflict.status_code == 409
+            and conflict.json().get("code") == "idempotency_conflict",
+            "Changed body must conflict",
+        )
+        require(get("runs/" + run_id) == current, "Terminal outcome changed on retry")
         check_ledger(get("ledger?run_id=" + run_id), run_id, rental)
         print(f"run_id={run_id} PASS unavailable, never started, hold fully released")
         return run_id

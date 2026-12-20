@@ -11,9 +11,9 @@ python -m pytest scripts/e2e -q -rs
 With no base URL set, a one-run fake relay binds a temporary loopback port. The
 client uses actual HTTP and WS connections. It advertises the pinned digest,
 waits for online presence, posts a run and closes the session on receipt of a
-validated offer. It sends no ACK and has no execution path. It checks the run
-never started, became unavailable, released its hold and returned the same ID
-on retry. The journal must have exactly two balanced, mutually reversing entries.
+validated offer with matching input and a valid ACK window within the lease. It sends no ACK and has no execution path. It checks the run
+never started, became unavailable, released its hold and returned the original POST outcome
+on retry. Reusing the key with changed input must return 409 idempotency_conflict. The journal must have exactly two balanced, mutually reversing entries.
 The static web mock cannot exercise this stateful scenario.
 
 ## Staging with the same client
