@@ -11,6 +11,7 @@ from alembic.config import Config
 from sqlalchemy.orm import Session
 
 from app.db import get_engine
+from app.modules.identity.models import User
 
 ALEMBIC_INI = Path(__file__).resolve().parent / "alembic.ini"
 
@@ -34,3 +35,16 @@ def session(engine):
         with Session(bind=connection, join_transaction_mode="create_savepoint") as db:
             yield db
         transaction.rollback()
+
+
+@pytest.fixture
+def developer(session) -> User:
+    user = User(
+        email="dev@example.com",
+        password_hash="not-a-real-hash",
+        role="developer",
+        display_name="Dev",
+    )
+    session.add(user)
+    session.flush()
+    return user
