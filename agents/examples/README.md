@@ -29,5 +29,8 @@ Set AGENTHUB_RUN_ID and AGENTHUB_DEADLINE_AT as in [Run v1](../../docs/run-proto
 The process checks expiry, caps the provider timeout, and handles SIGTERM/SIGINT.
 The adapter owns hard cancellation, temporary cwd cleanup and the concurrency
 limit. sample_host.py rehearses these responsibilities for one invocation with
-a generated run_id. It has no relay or pairing logic. Never pass host credentials
+a generated run_id. Its stdout safety limit is 256 KiB. The real host must
+also check the complete encoded WSS frame against that limit. On Windows the
+sample uses a Job Object, on POSIX a separate process group. It only runs the
+trusted examples. It has no relay or pairing logic. Never pass host credentials
 to the agent. Both manifests use zero host retention for task contents.

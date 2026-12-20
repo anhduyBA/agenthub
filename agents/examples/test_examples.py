@@ -124,3 +124,76 @@ def completion(**kwargs):
     assert (
         sample_host.invoke(INVOICE, {"text": "TOTAL HK$55.00"}, uuid4())["total"] == 55
     )
+
+
+@pytest.mark.parametrize("data", [b'{"text":"private"', b"\xff", b"{}{}"])
+def test_malformed_stdin(tmp_path, data):
+    logs = process(tmp_path, data)
+    assert b"adapter_failed" in logs and b"private" not in logs
+
+
+@pytest.mark.parametrize(
+    "output", [b"not json", b"[]", b"{}{}", b"\xff", b'{"n":NaN}', b'{"n":1e999}']
+)
+def test_invalid_stdout(tmp_path, monkeypatch, output):
+    program = tmp_path / "bad.py"
+    program.write_text(f"import sys; sys.stdout.buffer.write({output!r})")
+    monkeypatch.setattr(sample_host, "PROGRAM", program)
+    with pytest.raises(RuntimeError, match="code=invalid_output"):
+        sample_host.invoke(INVOICE, {}, uuid4())
+
+
+def test_oversized_output_stops_writer(tmp_path, monkeypatch):
+    program = tmp_path / "flood.py"
+    program.write_text(
+        "import sys, time, pathlib\n"
+        "pathlib.Path(__file__).with_name('cwd').write_text(str(pathlib.Path.cwd()))\n"
+        "sys.stdout.buffer.write(b'{}' + b' ' * 300000)\n"
+        "sys.stdout.flush()\ntime.sleep(15)\n"
+    )
+    monkeypatch.setattr(sample_host, "PROGRAM", program)
+    with pytest.raises(RuntimeError, match="code=invalid_output"):
+        sample_host.invoke(INVOICE, {}, uuid4(), timeout=4)
+    assert not Path((tmp_path / "cwd").read_text()).exists()
+
+
+def test_private_workspaces(tmp_path, monkeypatch):
+    program = tmp_path / "workspace.py"
+    program.write_text(
+        "import json, pathlib, tempfile\n"
+        "print(json.dumps(dict(cwd=str(pathlib.Path.cwd()), tmp=tempfile.gettempdir())))"
+    )
+    monkeypatch.setattr(sample_host, "PROGRAM", program)
+    with ThreadPoolExecutor(2) as pool:
+        results = list(
+            pool.map(lambda _: sample_host.invoke(INVOICE, {}, uuid4()), range(2))
+        )
+    assert results[0]["cwd"] != results[1]["cwd"]
+    for result in results:
+        assert Path(result["cwd"]) == Path(result["tmp"])
+        assert not Path(result["cwd"]).exists()
+
+
+def test_cancel_process_tree_with_blocked_stdin(tmp_path, monkeypatch):
+    program = tmp_path / "parent.py"
+    marker = tmp_path / "ready"
+    descendant = (
+        f"import pathlib,time; pathlib.Path({str(marker)!r}).touch(); "
+        "time.sleep(1); pathlib.Path('orphan').touch(); time.sleep(10)"
+    )
+    program.write_text(
+        f"import subprocess,sys,time; subprocess.Popen([sys.executable, '-c', {descendant!r}]); time.sleep(10)"
+    )
+    monkeypatch.setattr(sample_host, "PROGRAM", program)
+    cancel = Event()
+    with ThreadPoolExecutor(1) as pool:
+        future = pool.submit(
+            sample_host.invoke, INVOICE, {"text": "x" * 200000}, uuid4(), cancel=cancel
+        )
+        end = monotonic() + 5
+        while not marker.exists() and monotonic() < end:
+            sleep(0.02)
+        cancel.set()
+        assert marker.exists()
+        with pytest.raises(RuntimeError, match="code=cancelled"):
+            future.result(timeout=3)
