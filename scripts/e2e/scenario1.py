@@ -1,4 +1,4 @@
-"""Controlled device drops its session immediately after receiving the offer."""
+"""Controlled device verifies the hold, then disconnects before accepting the offer."""
 
 import argparse
 import json
@@ -56,11 +56,9 @@ def require(condition, message):
         raise AssertionError(message)
 
 
-def check_ledger(entries, run_id, rental):
-    require(
-        Counter(e["kind"] for e in entries) == {"hold": 1, "release": 1},
-        "Expected one hold and one release only",
-    )
+def check_ledger(entries, run_id, rental, *, released=True):
+    expected = ["hold", "release"] if released else ["hold"]
+    require([e["kind"] for e in entries] == expected, "Unexpected journal sequence")
     net = Counter()
     amount = rental["price"]["amountMinor"]
     for entry in entries:
@@ -88,10 +86,11 @@ def check_ledger(entries, run_id, rental):
             totals == {"debit": amount, "credit": amount},
             "Unbalanced or wrong hold/release amount",
         )
-    require(
-        len(net) >= 2 and all(value == 0 for value in net.values()),
-        "Unreleased funds or revenue",
-    )
+    if released:
+        require(
+            len(net) >= 2 and all(value == 0 for value in net.values()),
+            "Unreleased funds or revenue",
+        )
 
 
 def check_offer(offer, run_id, rental, payload):
@@ -194,6 +193,7 @@ def exercise(settings):
             message = device.recv(timeout=10)
             require(isinstance(message, str), "Expected a WSS text frame")
             check_offer(json.loads(message), run_id, rental, payload)
+            check_ledger(get("ledger?run_id=" + run_id), run_id, rental, released=False)
             # Intentionally send no run.accept and never invoke an adapter.
             print(f"run_id={run_id} received offer, disconnecting before ACK")
 

@@ -14,6 +14,15 @@ from fastapi import FastAPI, Header, HTTPException, WebSocket, WebSocketDisconne
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from services.api.app.modules.ledger import (
+    Ledger,
+    MemoryRepository,
+    RentalSnapshot,
+    on_run_state,
+)
+from services.api.app.modules.ledger.routes import router as ledger_router
+from services.api.app.modules.review.routes import Principal, current_principal
+
 from .scenario1 import API, FRAME, Settings
 
 
@@ -30,23 +39,15 @@ def application(settings):
     listing["online"] = False
     device = None
     run = {}
-    journal = []
     requests = {}
-
-    def post(kind, debit, credit):
-        amount = rental["price"]["amountMinor"]
-        journal.append(
-            dict(
-                run_id=run["run_id"],
-                rental_id=settings.rental_id,
-                kind=kind,
-                currency=rental["price"]["currency"],
-                postings=[
-                    dict(account=debit, side="debit", amount_minor=amount),
-                    dict(account=credit, side="credit", amount_minor=amount),
-                ],
-            )
-        )
+    renter = Principal(uuid4(), "end_user")
+    terms = RentalSnapshot.from_rental(
+        rental, renter_user_id=renter.user_id, developer_user_id=uuid4()
+    )
+    app.state.ledger = Ledger(MemoryRepository())
+    # authenticate() below verifies the only renter token in this loopback fixture.
+    app.dependency_overrides[current_principal] = lambda: renter
+    app.include_router(ledger_router)
 
     @app.exception_handler(HTTPException)
     async def http_error(request, exc):
@@ -107,10 +108,10 @@ def application(settings):
             listing["online"] = False
             device = None
             if run.get("state") == "offered":
+                on_run_state(app.state.ledger, UUID(run["run_id"]), "unavailable")
                 run.update(
                     state="unavailable", payment_status="released", error="host_offline"
                 )
-                post("release", "reserved", "payer")
 
     @app.post("/v1/runs", status_code=202)
     async def create(body: dict, idempotency_key: UUID = Header()):
@@ -125,14 +126,15 @@ def application(settings):
             raise HTTPException(422, "invalid_request")
         if run or not device:
             raise HTTPException(409, "conflict")
+        run_id = uuid4()
+        on_run_state(app.state.ledger, run_id, "created", terms)
         run.update(
-            run_id=str(uuid4()),
+            run_id=str(run_id),
             rental_id=settings.rental_id,
             state="offered",
             payment_status="held",
             started_at=None,
         )
-        post("hold", "payer", "reserved")
         requests[idempotency_key] = (body, run.copy())
         now = datetime.now(timezone.utc)
         offer = dict(
@@ -160,10 +162,6 @@ def application(settings):
         if id != run.get("run_id"):
             raise HTTPException(404, "not_found")
         return run
-
-    @app.get("/v1/ledger")
-    async def ledger(run_id: str):
-        return journal if run_id == run.get("run_id") else []
 
     return app
 
