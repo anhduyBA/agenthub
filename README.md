@@ -34,6 +34,8 @@ For publishing, install the [manifest validator and eval checks](services/review
 
 See the [demo rehearsal and five acceptance scenarios](docs/demo-script.md).
 
+Run the [admin review API demo](services/api/REVIEW.md) locally.
+
 ## Chạy local
 
 ```
