@@ -1,0 +1,32 @@
+# Scenario 1 · disconnect before ACK
+
+From the repo root in a Python 3.12 virtual environment, run
+
+```powershell
+python -m pip install -r scripts/e2e/requirements.txt
+python -m scripts.e2e.scenario1
+python -m pytest scripts/e2e -q -rs
+```
+
+With no base URL set, a one-run fake relay binds a temporary loopback port. The
+client uses actual HTTP and WS connections. It advertises the pinned digest,
+waits for online presence, posts a run and closes the session on receipt of a
+validated offer. It sends no ACK and has no execution path. It checks the run
+never started, became unavailable, released its hold and returned the same ID
+on retry. The journal must have exactly two balanced, mutually reversing entries.
+The static web mock cannot exercise this stateful scenario.
+
+## Staging with the same client
+
+Use a dedicated simulated rental and one paired device exclusively assigned to
+the approved Invoice Reader digest. Stop other devices serving that listing.
+Set AGENTHUB_RENTAL_ID and AGENTHUB_HOST_ID, then inject AGENTHUB_RENTER_TOKEN
+and AGENTHUB_DEVICE_TOKEN from the test environment. Never commit or print them.
+Run `python -m scripts.e2e.scenario1 --base-url https://staging.example.org`
+with the real staging origin, excluding /v1. AGENTHUB_BASE_URL is also accepted.
+Remote URLs require TLS. The script refuses non-simulated rental snapshots.
+Use only test accounts. This creates a run and deliberately drops the session.
+Check the run_id in relay and host traces during the integrated rehearsal.
+
+See the [demo script](../../docs/demo-script.md) for the remaining scenario 1
+races and scenarios 2–5. Four skipped tests name the missing integrations.

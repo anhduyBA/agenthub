@@ -38,6 +38,17 @@ Run the [admin review API demo](services/api/REVIEW.md) locally.
 
 Try the [offline invoice and support agents](agents/examples/README.md).
 
+## Verify M0
+
+```powershell
+python -m pip install -r scripts/e2e/requirements.txt ./services/review
+python -m pytest -q -rs
+python -m scripts.e2e.scenario1
+```
+
+[Scenario 1](scripts/e2e/README.md) runs locally by default. Scenarios 2–5 are
+explicitly skipped until the broker, PSP and other team integrations land.
+
 ## Chạy local
 
 ```
