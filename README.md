@@ -1,44 +1,34 @@
 # AgentHub
 
-Nền tảng thuê và cho thuê AI agent. Dev đẩy agent lên, nền tảng host agent trong sandbox, cấp sẵn model và connector, giữ tiền của khách (escrow) và chia doanh thu cho dev.
+Sàn thuê AI agent cho Hong Kong AI Agents Challenge 2026–2027. Hạn vòng loại 3/1/2027.
+Agent chạy trên máy developer qua WSS outbound. Developer tự trả tiền model và có
+thể đọc dữ liệu tác vụ. Người thuê xác nhận disclosure trước khi thuê. Demo dùng
+sổ cái kép giả lập, giá cố định khi thành công, phí mặc định 15%.
 
-Dự án dự thi **Hong Kong AI Agents Challenge 2026–2027**. Hạn nộp hồ sơ vòng loại: **3/1/2027**.
+Hai file Word và các mô tả sandbox/gateway cũ chỉ để tham khảo. Xem [ADR 0003](docs/adr/0003-developer-hosted-runtime.md),
+[threat model](docs/threat-model.md), [Run v1](docs/run-protocol-v1.md),
+[manifest](docs/manifest.example.yaml) và [OpenAPI 3.1](openapi/agenthub.v1.yaml).
 
-Tài liệu thiết kế đầy đủ: `docs/AgentHub - Thiet ke he thong va chia viec.docx`. Bảng chia việc riêng: `docs/AgentHub - Chia viec theo module.docx`.
+- Duy phụ trách hợp đồng, duyệt listing, agent mẫu và tích hợp.
+- Châu phụ trách ghép máy, presence, relay, hạ tầng và credential broker.
+- Tâm phụ trách Host CLI, adapter, Run API và SSE.
+- Tân phụ trách tài khoản, listing, catalog, rental và sổ cái.
+- Thạch phụ trách web marketplace và console.
 
-## Cấu trúc repo
+## M0 contracts and web mock
 
+From the repo root, use Python 3.12 in an activated virtual environment.
+
+```powershell
+python -m pip install -r packages/contracts/requirements-test.txt
+python -m openapi_spec_validator openapi/agenthub.v1.yaml
+python -m pytest packages/contracts -q
+./scripts/mock-api.ps1
 ```
-agenthub/
-  apps/web/             # Next.js: marketplace + dev console          (Thạch)
-  services/api/         # FastAPI modular monolith (control plane)     (Tân, Thạch)
-  services/runner/      # orchestrator + sandbox runtime               (Châu)
-  services/gateway/     # model gateway + connector hub (MCP)          (Tâm)
-  packages/sdk-python/  # SDK + CLI cho dev: agenthub push             (Tâm)
-  agents/examples/      # agent mẫu                                    (Duy)
-  infra/                # docker-compose, terraform                   (Châu)
-  docs/adr/             # quyết định kiến trúc                         (Duy)
-```
 
-## Chia việc theo module
-
-| Module | Phụ trách | Review | Thư mục |
-| --- | --- | --- | --- |
-| Identity & Org | Tân | Thạch | `services/api/app/modules/identity` |
-| Agent Registry | Tân | Tâm | `services/api/app/modules/registry` |
-| Rental & Contract | Tân | Châu | `services/api/app/modules/rental` |
-| Billing & Usage | Tân | Duy | `services/api/app/modules/billing` |
-| Catalog & Search | Thạch | Tân | `services/api/app/modules/catalog` |
-| Orchestrator | Châu | Tân | `services/runner` |
-| Sandbox Runtime | Châu | Tâm | `services/runner` |
-| Observability & Trust | Châu | Duy | `infra`, dùng chung |
-| Model Gateway | Tâm | Châu | `services/gateway` |
-| Connector Hub (MCP) | Tâm | Tân | `services/gateway` |
-| Review & Eval | Duy | Tâm | `services/runner`, `services/api` |
-| Agent mẫu | Duy | Tâm | `agents/examples` |
-| SDK + CLI | Tâm | Thạch | `packages/sdk-python` |
-| Web app | Thạch | Tân | `apps/web` |
-| Tích hợp end-to-end, demo | Duy | Cả nhóm | `tests/e2e` |
+Or run `python scripts/mock_api.py --port 4010`. Open http://127.0.0.1:4010/v1/agents.
+Local HTTP routes and responses come from OpenAPI examples. No auth, validation,
+persistence or WSS here. SSE sends one example then closes. Use synthetic data only.
 
 ## Chạy local
 

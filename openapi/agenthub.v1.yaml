@@ -1,0 +1,1513 @@
+openapi: 3.1.0
+info:
+  title: AgentHub control plane
+  version: 1.0.0
+  description: Developer-hosted thin slice. See docs/run-protocol-v1.md for rental, idempotency, run and settlement
+    rules. Mock responses are independent examples.
+servers:
+- url: http://127.0.0.1:4010
+  description: Local example server
+security:
+- accountBearer: []
+paths:
+  /v1/auth/login:
+    post:
+      operationId: login
+      summary: Sign in with a pre-seeded end_user, developer or admin account
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - email
+              - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  format: password
+                  writeOnly: true
+                  minLength: 1
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+              example:
+                access_token: <mock-session>
+                account:
+                  user_id: 243b13d2-80bd-40ae-bd27-000000000007
+                  role: end_user
+                  display_name: Linh
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/auth/me:
+    get:
+      operationId: me
+      summary: Read current account and role
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+              example:
+                user_id: 243b13d2-80bd-40ae-bd27-000000000007
+                role: end_user
+                display_name: Linh
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/hosts/pair:
+    post:
+      operationId: pairHost
+      summary: Exchange a single-use developer pairing code for a device token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - pairing_code
+              - name
+              properties:
+                pairing_code:
+                  type: string
+                  minLength: 1
+                name:
+                  type: string
+                  minLength: 1
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - host_id
+                - device_token
+                properties:
+                  host_id:
+                    type: string
+                    format: uuid
+                  device_token:
+                    type: string
+                    minLength: 1
+              example:
+                host_id: 243b13d2-80bd-40ae-bd27-000000000003
+                device_token: <mock-device>
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/hosts:
+    get:
+      operationId: listHosts
+      summary: Developer lists own hosts
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Host'
+              example:
+              - host_id: 243b13d2-80bd-40ae-bd27-000000000003
+                name: Duy laptop
+                online: true
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/hosts/{id}/revoke:
+    post:
+      operationId: revokeHost
+      summary: Developer revokes own device token and closes WSS
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+            example: {}
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Host'
+              example:
+                host_id: 243b13d2-80bd-40ae-bd27-000000000003
+                name: Duy laptop
+                online: false
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/hosts/session:
+    get:
+      operationId: hostSession
+      summary: Upgrade outbound host connection to WSS with device bearer
+      security:
+      - deviceBearer: []
+      responses:
+        '101':
+          description: Switching protocols. WSS only. See docs/run-protocol-v1.md and packages/contracts/run-message.v1.schema.json.
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/agents:
+    post:
+      operationId: createAgent
+      summary: Developer registers an owned slug
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - slug
+              properties:
+                slug:
+                  type: string
+                  minLength: 1
+            example:
+              slug: invoice-reader
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Agent'
+              example:
+                agent_id: 243b13d2-80bd-40ae-bd27-000000000001
+                slug: invoice-reader
+                author: Duy
+        default:
+          $ref: '#/components/responses/Error'
+    get:
+      operationId: listAgents
+      summary: Public catalog of latest approved versions only
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Listing'
+              example:
+              - agent_id: 243b13d2-80bd-40ae-bd27-000000000001
+                slug: invoice-reader
+                author: Duy
+                version_id: 243b13d2-80bd-40ae-bd27-000000000002
+                digest: sha256:8b48dc9f6a2018018a7ead895105dc6e17af7a30a8e8b294b9fa29be0ba64995
+                price:
+                  id: per_run_v1
+                  mode: per_successful_run
+                  currency: USD
+                  amountMinor: 500
+                disclosures:
+                  developerCanReadTaskData: true
+                  dataRetentionDaysOnHost: 0
+                scopes: []
+                version: 0.1.0
+                display_name: Invoice Reader
+                online: true
+                refund_policy: Only validated successes are charged. Contact support to dispute a charge.
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/agents/{id}/versions:
+    post:
+      operationId: submitVersion
+      summary: Developer submits immutable manifest matching owned slug for review
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Manifest'
+            example:
+              apiVersion: agenthub.io/v1alpha1
+              kind: Agent
+              metadata:
+                slug: invoice-reader
+                version: 0.1.0
+                displayName: Invoice Reader
+              spec:
+                execution:
+                  location: developer_host
+                  adapter: local_process
+                  timeoutSeconds: 60
+                  maxConcurrentRuns: 1
+                inputSchema:
+                  type: object
+                  additionalProperties: false
+                  required:
+                  - text
+                  properties:
+                    text:
+                      type: string
+                      minLength: 1
+                      maxLength: 20000
+                outputSchema:
+                  type: object
+                  additionalProperties: false
+                  required:
+                  - vendor
+                  - invoice_number
+                  - date
+                  - currency
+                  - subtotal
+                  - tax
+                  - total
+                  - line_items
+                  - warnings
+                  properties:
+                    vendor:
+                      type:
+                      - string
+                      - 'null'
+                    invoice_number:
+                      type:
+                      - string
+                      - 'null'
+                    date:
+                      type:
+                      - string
+                      - 'null'
+                      format: date
+                    currency:
+                      type:
+                      - string
+                      - 'null'
+                      pattern: ^[A-Z]{3}$
+                    subtotal:
+                      type:
+                      - number
+                      - 'null'
+                    tax:
+                      type:
+                      - number
+                      - 'null'
+                    total:
+                      type:
+                      - number
+                      - 'null'
+                    line_items:
+                      type: array
+                      items:
+                        type: object
+                        additionalProperties: false
+                        required:
+                        - description
+                        - quantity
+                        - amount
+                        properties:
+                          description:
+                            type: string
+                          quantity:
+                            type:
+                            - number
+                            - 'null'
+                          amount:
+                            type:
+                            - number
+                            - 'null'
+                    warnings:
+                      type: array
+                      items:
+                        type: string
+                connectors: []
+                pricingPlans:
+                - id: per_run_v1
+                  mode: per_successful_run
+                  currency: USD
+                  amountMinor: 500
+                disclosures:
+                  developerCanReadTaskData: true
+                  dataRetentionDaysOnHost: 0
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Version'
+              example:
+                agent_id: 243b13d2-80bd-40ae-bd27-000000000001
+                version_id: 243b13d2-80bd-40ae-bd27-000000000002
+                version: 0.1.0
+                digest: sha256:8b48dc9f6a2018018a7ead895105dc6e17af7a30a8e8b294b9fa29be0ba64995
+                status: pending
+                manifest:
+                  apiVersion: agenthub.io/v1alpha1
+                  kind: Agent
+                  metadata:
+                    slug: invoice-reader
+                    version: 0.1.0
+                    displayName: Invoice Reader
+                  spec:
+                    execution:
+                      location: developer_host
+                      adapter: local_process
+                      timeoutSeconds: 60
+                      maxConcurrentRuns: 1
+                    inputSchema:
+                      type: object
+                      additionalProperties: false
+                      required:
+                      - text
+                      properties:
+                        text:
+                          type: string
+                          minLength: 1
+                          maxLength: 20000
+                    outputSchema:
+                      type: object
+                      additionalProperties: false
+                      required:
+                      - vendor
+                      - invoice_number
+                      - date
+                      - currency
+                      - subtotal
+                      - tax
+                      - total
+                      - line_items
+                      - warnings
+                      properties:
+                        vendor:
+                          type:
+                          - string
+                          - 'null'
+                        invoice_number:
+                          type:
+                          - string
+                          - 'null'
+                        date:
+                          type:
+                          - string
+                          - 'null'
+                          format: date
+                        currency:
+                          type:
+                          - string
+                          - 'null'
+                          pattern: ^[A-Z]{3}$
+                        subtotal:
+                          type:
+                          - number
+                          - 'null'
+                        tax:
+                          type:
+                          - number
+                          - 'null'
+                        total:
+                          type:
+                          - number
+                          - 'null'
+                        line_items:
+                          type: array
+                          items:
+                            type: object
+                            additionalProperties: false
+                            required:
+                            - description
+                            - quantity
+                            - amount
+                            properties:
+                              description:
+                                type: string
+                              quantity:
+                                type:
+                                - number
+                                - 'null'
+                              amount:
+                                type:
+                                - number
+                                - 'null'
+                        warnings:
+                          type: array
+                          items:
+                            type: string
+                    connectors: []
+                    pricingPlans:
+                    - id: per_run_v1
+                      mode: per_successful_run
+                      currency: USD
+                      amountMinor: 500
+                    disclosures:
+                      developerCanReadTaskData: true
+                      dataRetentionDaysOnHost: 0
+        default:
+          $ref: '#/components/responses/Error'
+    get:
+      operationId: listVersions
+      summary: Owner or admin reads version history
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Version'
+              example:
+              - agent_id: 243b13d2-80bd-40ae-bd27-000000000001
+                version_id: 243b13d2-80bd-40ae-bd27-000000000002
+                version: 0.1.0
+                digest: sha256:8b48dc9f6a2018018a7ead895105dc6e17af7a30a8e8b294b9fa29be0ba64995
+                status: pending
+                manifest:
+                  apiVersion: agenthub.io/v1alpha1
+                  kind: Agent
+                  metadata:
+                    slug: invoice-reader
+                    version: 0.1.0
+                    displayName: Invoice Reader
+                  spec:
+                    execution:
+                      location: developer_host
+                      adapter: local_process
+                      timeoutSeconds: 60
+                      maxConcurrentRuns: 1
+                    inputSchema:
+                      type: object
+                      additionalProperties: false
+                      required:
+                      - text
+                      properties:
+                        text:
+                          type: string
+                          minLength: 1
+                          maxLength: 20000
+                    outputSchema:
+                      type: object
+                      additionalProperties: false
+                      required:
+                      - vendor
+                      - invoice_number
+                      - date
+                      - currency
+                      - subtotal
+                      - tax
+                      - total
+                      - line_items
+                      - warnings
+                      properties:
+                        vendor:
+                          type:
+                          - string
+                          - 'null'
+                        invoice_number:
+                          type:
+                          - string
+                          - 'null'
+                        date:
+                          type:
+                          - string
+                          - 'null'
+                          format: date
+                        currency:
+                          type:
+                          - string
+                          - 'null'
+                          pattern: ^[A-Z]{3}$
+                        subtotal:
+                          type:
+                          - number
+                          - 'null'
+                        tax:
+                          type:
+                          - number
+                          - 'null'
+                        total:
+                          type:
+                          - number
+                          - 'null'
+                        line_items:
+                          type: array
+                          items:
+                            type: object
+                            additionalProperties: false
+                            required:
+                            - description
+                            - quantity
+                            - amount
+                            properties:
+                              description:
+                                type: string
+                              quantity:
+                                type:
+                                - number
+                                - 'null'
+                              amount:
+                                type:
+                                - number
+                                - 'null'
+                        warnings:
+                          type: array
+                          items:
+                            type: string
+                    connectors: []
+                    pricingPlans:
+                    - id: per_run_v1
+                      mode: per_successful_run
+                      currency: USD
+                      amountMinor: 500
+                    disclosures:
+                      developerCanReadTaskData: true
+                      dataRetentionDaysOnHost: 0
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/agents/{id}:
+    get:
+      operationId: getAgent
+      summary: Public detail of latest approved version only
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Listing'
+              example:
+                agent_id: 243b13d2-80bd-40ae-bd27-000000000001
+                slug: invoice-reader
+                author: Duy
+                version_id: 243b13d2-80bd-40ae-bd27-000000000002
+                digest: sha256:8b48dc9f6a2018018a7ead895105dc6e17af7a30a8e8b294b9fa29be0ba64995
+                price:
+                  id: per_run_v1
+                  mode: per_successful_run
+                  currency: USD
+                  amountMinor: 500
+                disclosures:
+                  developerCanReadTaskData: true
+                  dataRetentionDaysOnHost: 0
+                scopes: []
+                version: 0.1.0
+                display_name: Invoice Reader
+                online: true
+                refund_policy: Only validated successes are charged. Contact support to dispute a charge.
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/admin/versions:
+    get:
+      operationId: pendingVersions
+      summary: Admin inspects pending versions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Version'
+              example:
+              - agent_id: 243b13d2-80bd-40ae-bd27-000000000001
+                version_id: 243b13d2-80bd-40ae-bd27-000000000002
+                version: 0.1.0
+                digest: sha256:8b48dc9f6a2018018a7ead895105dc6e17af7a30a8e8b294b9fa29be0ba64995
+                status: pending
+                manifest:
+                  apiVersion: agenthub.io/v1alpha1
+                  kind: Agent
+                  metadata:
+                    slug: invoice-reader
+                    version: 0.1.0
+                    displayName: Invoice Reader
+                  spec:
+                    execution:
+                      location: developer_host
+                      adapter: local_process
+                      timeoutSeconds: 60
+                      maxConcurrentRuns: 1
+                    inputSchema:
+                      type: object
+                      additionalProperties: false
+                      required:
+                      - text
+                      properties:
+                        text:
+                          type: string
+                          minLength: 1
+                          maxLength: 20000
+                    outputSchema:
+                      type: object
+                      additionalProperties: false
+                      required:
+                      - vendor
+                      - invoice_number
+                      - date
+                      - currency
+                      - subtotal
+                      - tax
+                      - total
+                      - line_items
+                      - warnings
+                      properties:
+                        vendor:
+                          type:
+                          - string
+                          - 'null'
+                        invoice_number:
+                          type:
+                          - string
+                          - 'null'
+                        date:
+                          type:
+                          - string
+                          - 'null'
+                          format: date
+                        currency:
+                          type:
+                          - string
+                          - 'null'
+                          pattern: ^[A-Z]{3}$
+                        subtotal:
+                          type:
+                          - number
+                          - 'null'
+                        tax:
+                          type:
+                          - number
+                          - 'null'
+                        total:
+                          type:
+                          - number
+                          - 'null'
+                        line_items:
+                          type: array
+                          items:
+                            type: object
+                            additionalProperties: false
+                            required:
+                            - description
+                            - quantity
+                            - amount
+                            properties:
+                              description:
+                                type: string
+                              quantity:
+                                type:
+                                - number
+                                - 'null'
+                              amount:
+                                type:
+                                - number
+                                - 'null'
+                        warnings:
+                          type: array
+                          items:
+                            type: string
+                    connectors: []
+                    pricingPlans:
+                    - id: per_run_v1
+                      mode: per_successful_run
+                      currency: USD
+                      amountMinor: 500
+                    disclosures:
+                      developerCanReadTaskData: true
+                      dataRetentionDaysOnHost: 0
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/admin/versions/{id}/review:
+    post:
+      operationId: reviewVersion
+      summary: Admin decides a pending version once with a nonblank reason
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewRequest'
+            example:
+              decision: approved
+              reason: Verified invoice schema, price and disclosure.
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+              example:
+                decision: approved
+                reason: Verified invoice schema, price and disclosure.
+                version_id: 243b13d2-80bd-40ae-bd27-000000000002
+                reviewer_id: 243b13d2-80bd-40ae-bd27-000000000006
+                reviewed_at: '2026-12-20T08:00:00Z'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/rentals:
+    post:
+      operationId: createRental
+      summary: End user accepts published terms and freezes an approved version
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - version_id
+              - plan_id
+              - accept_disclosure
+              properties:
+                version_id:
+                  type: string
+                  format: uuid
+                plan_id:
+                  type: string
+                  minLength: 1
+                accept_disclosure:
+                  const: true
+            example:
+              version_id: 243b13d2-80bd-40ae-bd27-000000000002
+              plan_id: per_run_v1
+              accept_disclosure: true
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rental'
+              example:
+                version_id: 243b13d2-80bd-40ae-bd27-000000000002
+                digest: sha256:8b48dc9f6a2018018a7ead895105dc6e17af7a30a8e8b294b9fa29be0ba64995
+                price:
+                  id: per_run_v1
+                  mode: per_successful_run
+                  currency: USD
+                  amountMinor: 500
+                disclosures:
+                  developerCanReadTaskData: true
+                  dataRetentionDaysOnHost: 0
+                scopes: []
+                rental_id: 243b13d2-80bd-40ae-bd27-000000000004
+                status: active
+                fee_bps: 1500
+                payment_status: simulated
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/rentals/{id}:
+    get:
+      operationId: getRental
+      summary: Owner reads rental snapshot
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rental'
+              example:
+                version_id: 243b13d2-80bd-40ae-bd27-000000000002
+                digest: sha256:8b48dc9f6a2018018a7ead895105dc6e17af7a30a8e8b294b9fa29be0ba64995
+                price:
+                  id: per_run_v1
+                  mode: per_successful_run
+                  currency: USD
+                  amountMinor: 500
+                disclosures:
+                  developerCanReadTaskData: true
+                  dataRetentionDaysOnHost: 0
+                scopes: []
+                rental_id: 243b13d2-80bd-40ae-bd27-000000000004
+                status: active
+                fee_bps: 1500
+                payment_status: simulated
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/runs:
+    post:
+      operationId: createRun
+      summary: Renter requests dispatch with input validated against the pinned version
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - rental_id
+              - input
+              properties:
+                rental_id:
+                  type: string
+                  format: uuid
+                input:
+                  type: object
+            example:
+              rental_id: 243b13d2-80bd-40ae-bd27-000000000004
+              input:
+                text: 'Harbour Print Ltd
+
+                  INVOICE No: INV-2041
+
+                  Date: 2026-12-02
+
+                  Business cards x 500   HK$450.00
+
+                  A2 posters x 20   HK$800.00
+
+                  TOTAL HK$1,250.00'
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+              example:
+                run_id: 243b13d2-80bd-40ae-bd27-000000000005
+                rental_id: 243b13d2-80bd-40ae-bd27-000000000004
+                state: offered
+                payment_status: held
+                started_at: null
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/runs/{id}:
+    get:
+      operationId: getRun
+      summary: Renter or audited admin reads run and result
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+              example:
+                run_id: 243b13d2-80bd-40ae-bd27-000000000005
+                rental_id: 243b13d2-80bd-40ae-bd27-000000000004
+                state: succeeded
+                payment_status: captured
+                started_at: '2026-12-20T08:00:00Z'
+                output:
+                  vendor: Harbour Print Ltd
+                  invoice_number: INV-2041
+                  date: '2026-12-02'
+                  currency: HKD
+                  subtotal: 1250
+                  tax: null
+                  total: 1250
+                  line_items:
+                  - description: Business cards
+                    quantity: 500
+                    amount: 450
+                  - description: A2 posters
+                    quantity: 20
+                    amount: 800
+                  warnings: []
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/runs/{id}/cancel:
+    post:
+      operationId: cancelRun
+      summary: Renter requests cancellation before terminal transition
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+            example: {}
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+              example:
+                run_id: 243b13d2-80bd-40ae-bd27-000000000005
+                rental_id: 243b13d2-80bd-40ae-bd27-000000000004
+                state: cancelled
+                payment_status: released
+                started_at: null
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/runs/{id}/events:
+    get:
+      operationId: runEvents
+      summary: Renter or audited admin streams ordered Run snapshots as SSE data
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      - in: header
+        name: Last-Event-ID
+        schema:
+          type: integer
+          minimum: 0
+        description: Replay events strictly after this ID.
+      responses:
+        '200':
+          description: OK
+          content:
+            text/event-stream:
+              schema:
+                type: string
+              example: 'id: 5
+
+                event: run
+
+                data: {"run_id": "243b13d2-80bd-40ae-bd27-000000000005", "rental_id": "243b13d2-80bd-40ae-bd27-000000000004",
+                "state": "succeeded", "payment_status": "captured", "started_at": "2026-12-20T08:00:00Z", "output":
+                {"vendor": "Harbour Print Ltd", "invoice_number": "INV-2041", "date": "2026-12-02", "currency":
+                "HKD", "subtotal": 1250, "tax": null, "total": 1250, "line_items": [{"description": "Business cards",
+                "quantity": 500, "amount": 450}, {"description": "A2 posters", "quantity": 20, "amount": 800}],
+                "warnings": []}}
+
+
+                '
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/ledger:
+    get:
+      operationId: ledger
+      summary: Renter or audited admin reads balanced journal for one run
+      parameters:
+      - name: run_id
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LedgerEntry'
+              example:
+              - run_id: 243b13d2-80bd-40ae-bd27-000000000005
+                rental_id: 243b13d2-80bd-40ae-bd27-000000000004
+                kind: hold
+                currency: USD
+                postings:
+                - account: payer
+                  side: debit
+                  amount_minor: 500
+                - account: reserved
+                  side: credit
+                  amount_minor: 500
+              - run_id: 243b13d2-80bd-40ae-bd27-000000000005
+                rental_id: 243b13d2-80bd-40ae-bd27-000000000004
+                kind: capture
+                currency: USD
+                postings:
+                - account: reserved
+                  side: debit
+                  amount_minor: 500
+                - account: developer
+                  side: credit
+                  amount_minor: 425
+                - account: platform
+                  side: credit
+                  amount_minor: 75
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/earnings:
+    get:
+      operationId: earnings
+      summary: Developer reads own settled totals by currency
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Earnings'
+              example:
+              - currency: USD
+                gross_minor: 500
+                platform_fee_minor: 75
+                provider_fee_minor: 0
+                developer_share_minor: 425
+        default:
+          $ref: '#/components/responses/Error'
+components:
+  securitySchemes:
+    accountBearer:
+      type: http
+      scheme: bearer
+      description: Pre-seeded account session. Resolve role and ownership server-side.
+    deviceBearer:
+      type: http
+      scheme: bearer
+      description: Paired device only.
+  parameters:
+    Id:
+      in: path
+      name: id
+      required: true
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      in: header
+      name: Idempotency-Key
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Reuse for identical retries only. Changed body returns 409.
+  responses:
+    Error:
+      description: Shared sanitized error. 401 unauthenticated, 403 forbidden, 404 missing or hidden, 409 conflict,
+        422 invalid input.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: forbidden
+            message: Admin access required
+  schemas:
+    Manifest:
+      $ref: ../packages/contracts/manifest.v1alpha1.schema.json
+    Price:
+      $ref: ../packages/contracts/manifest.v1alpha1.schema.json#/$defs/price
+    Disclosures:
+      $ref: ../packages/contracts/manifest.v1alpha1.schema.json#/$defs/disclosures
+    ErrorCode:
+      $ref: ../packages/contracts/error-code.v1.schema.json
+    RunState:
+      $ref: ../packages/contracts/run-state.v1.schema.json
+    Error:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      properties:
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        message:
+          type: string
+          minLength: 1
+    Account:
+      type: object
+      additionalProperties: false
+      required:
+      - user_id
+      - role
+      - display_name
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum:
+          - end_user
+          - developer
+          - admin
+        display_name:
+          type: string
+          minLength: 1
+    Session:
+      type: object
+      additionalProperties: false
+      required:
+      - access_token
+      - account
+      properties:
+        access_token:
+          type: string
+          minLength: 1
+        account:
+          $ref: '#/components/schemas/Account'
+    Host:
+      type: object
+      additionalProperties: false
+      required:
+      - host_id
+      - name
+      - online
+      properties:
+        host_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+        online:
+          type: boolean
+    Agent:
+      type: object
+      additionalProperties: false
+      required:
+      - agent_id
+      - slug
+      - author
+      properties:
+        agent_id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          minLength: 1
+        author:
+          type: string
+          minLength: 1
+    Version:
+      type: object
+      additionalProperties: false
+      required:
+      - agent_id
+      - version_id
+      - version
+      - digest
+      - status
+      - manifest
+      properties:
+        agent_id:
+          type: string
+          format: uuid
+        version_id:
+          type: string
+          format: uuid
+        version:
+          type: string
+          minLength: 1
+        digest:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+        status:
+          type: string
+          enum:
+          - pending
+          - approved
+          - rejected
+        manifest:
+          $ref: '#/components/schemas/Manifest'
+    Listing:
+      type: object
+      additionalProperties: false
+      required:
+      - agent_id
+      - slug
+      - author
+      - display_name
+      - version_id
+      - version
+      - digest
+      - price
+      - disclosures
+      - scopes
+      - online
+      - refund_policy
+      properties:
+        agent_id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          minLength: 1
+        author:
+          type: string
+          minLength: 1
+        display_name:
+          type: string
+          minLength: 1
+        version_id:
+          type: string
+          format: uuid
+        version:
+          type: string
+          minLength: 1
+        digest:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+        price:
+          $ref: '#/components/schemas/Price'
+        disclosures:
+          $ref: '#/components/schemas/Disclosures'
+        scopes:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        online:
+          type: boolean
+        refund_policy:
+          type: string
+          minLength: 1
+    Rental:
+      type: object
+      additionalProperties: false
+      required:
+      - rental_id
+      - status
+      - version_id
+      - digest
+      - price
+      - fee_bps
+      - disclosures
+      - scopes
+      - payment_status
+      properties:
+        rental_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - active
+          - expired
+          - revoked
+        version_id:
+          type: string
+          format: uuid
+        digest:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+        price:
+          $ref: '#/components/schemas/Price'
+        fee_bps:
+          type: integer
+          minimum: 0
+          maximum: 10000
+        disclosures:
+          $ref: '#/components/schemas/Disclosures'
+        scopes:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        payment_status:
+          type: string
+          enum:
+          - simulated
+          - authorized
+          - declined
+    Run:
+      type: object
+      additionalProperties: false
+      required:
+      - run_id
+      - rental_id
+      - state
+      - payment_status
+      - started_at
+      properties:
+        run_id:
+          type: string
+          format: uuid
+        rental_id:
+          type: string
+          format: uuid
+        state:
+          $ref: '#/components/schemas/RunState'
+        payment_status:
+          type: string
+          enum:
+          - pending
+          - held
+          - captured
+          - released
+          - declined
+        started_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        output:
+          type: object
+        error:
+          $ref: '#/components/schemas/ErrorCode'
+    Posting:
+      type: object
+      additionalProperties: false
+      required:
+      - account
+      - side
+      - amount_minor
+      properties:
+        account:
+          type: string
+          minLength: 1
+        side:
+          type: string
+          enum:
+          - debit
+          - credit
+        amount_minor:
+          type: integer
+          minimum: 0
+    LedgerEntry:
+      type: object
+      additionalProperties: false
+      required:
+      - run_id
+      - rental_id
+      - kind
+      - currency
+      - postings
+      properties:
+        run_id:
+          type: string
+          format: uuid
+        rental_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - hold
+          - release
+          - capture
+          - reversal
+        currency:
+          type: string
+          minLength: 1
+        postings:
+          type: array
+          minItems: 2
+          items:
+            $ref: '#/components/schemas/Posting'
+    Earnings:
+      type: object
+      additionalProperties: false
+      required:
+      - currency
+      - gross_minor
+      - platform_fee_minor
+      - provider_fee_minor
+      - developer_share_minor
+      properties:
+        currency:
+          type: string
+          minLength: 1
+        gross_minor:
+          type: integer
+          minimum: 0
+        platform_fee_minor:
+          type: integer
+          minimum: 0
+        provider_fee_minor:
+          type: integer
+          minimum: 0
+        developer_share_minor:
+          type: integer
+          minimum: 0
+    ReviewRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - decision
+      - reason
+      properties:
+        decision:
+          type: string
+          enum:
+          - approved
+          - rejected
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          pattern: \S
+    Review:
+      type: object
+      additionalProperties: false
+      required:
+      - version_id
+      - decision
+      - reason
+      - reviewer_id
+      - reviewed_at
+      properties:
+        version_id:
+          type: string
+          format: uuid
+        decision:
+          type: string
+          enum:
+          - approved
+          - rejected
+        reason:
+          type: string
+          minLength: 1
+        reviewer_id:
+          type: string
+          format: uuid
+        reviewed_at:
+          type: string
+          format: date-time
