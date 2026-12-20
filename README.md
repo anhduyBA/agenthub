@@ -30,6 +30,8 @@ Or run `python scripts/mock_api.py --port 4010`. Open http://127.0.0.1:4010/v1/a
 Local HTTP routes and responses come from OpenAPI examples. No auth, validation,
 persistence or WSS here. SSE sends one example then closes. Use synthetic data only.
 
+For publishing, install the [manifest validator and eval checks](services/review/README.md).
+
 ## Chạy local
 
 ```
