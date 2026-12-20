@@ -32,6 +32,8 @@ persistence or WSS here. SSE sends one example then closes. Use synthetic data o
 
 For publishing, install the [manifest validator and eval checks](services/review/README.md).
 
+See the [demo rehearsal and five acceptance scenarios](docs/demo-script.md).
+
 ## Chạy local
 
 ```
