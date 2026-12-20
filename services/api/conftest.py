@@ -12,6 +12,8 @@ from sqlalchemy.orm import Session
 
 from app.db import get_engine
 from app.modules.identity.models import User
+from app.modules.registry.models import Agent, AgentVersion
+from app.modules.rental.models import Rental
 
 ALEMBIC_INI = Path(__file__).resolve().parent / "alembic.ini"
 
@@ -37,14 +39,57 @@ def session(engine):
         transaction.rollback()
 
 
-@pytest.fixture
-def developer(session) -> User:
+def add_user(session, email: str, role: str) -> User:
     user = User(
-        email="dev@example.com",
+        email=email,
         password_hash="not-a-real-hash",
-        role="developer",
-        display_name="Dev",
+        role=role,
+        display_name=email.split("@")[0],
     )
     session.add(user)
     session.flush()
     return user
+
+
+@pytest.fixture
+def developer(session) -> User:
+    return add_user(session, "dev@example.com", "developer")
+
+
+@pytest.fixture
+def renter(session) -> User:
+    return add_user(session, "renter@example.com", "end_user")
+
+
+@pytest.fixture
+def agent_version(session, developer) -> AgentVersion:
+    agent = Agent(developer_user_id=developer.id, slug="fixture-agent")
+    session.add(agent)
+    session.flush()
+    version = AgentVersion(
+        agent_id=agent.id,
+        version="1.0.0",
+        digest="sha256:" + "f" * 64,
+        manifest={"slug": "fixture-agent"},
+        status="published",
+    )
+    session.add(version)
+    session.flush()
+    return version
+
+
+@pytest.fixture
+def rental(session, renter, agent_version) -> Rental:
+    rental = Rental(
+        renter_user_id=renter.id,
+        agent_version_id=agent_version.id,
+        agent_version_digest=agent_version.digest,
+        price_amount_minor=500,
+        currency="USD",
+        fee_bps=1500,
+        disclosure_snapshot={"developerCanReadTaskData": True},
+        idempotency_key="fixture-rental",
+    )
+    session.add(rental)
+    session.flush()
+    return rental
