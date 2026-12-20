@@ -6,9 +6,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /workspace
 
 COPY requirements-dev.txt .
-RUN pip install --no-cache-dir -r requirements-dev.txt
+COPY services/api/requirements.txt ./services/api/requirements.txt
+RUN pip install --no-cache-dir -r requirements-dev.txt -r services/api/requirements.txt
 
 COPY tests ./tests
-COPY services/api/app ./services/api/app
+COPY services/api ./services/api
 
 CMD ["sh", "-c", "ruff check . && ruff format --check . && python -m pytest -q"]

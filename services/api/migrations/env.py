@@ -9,6 +9,9 @@ from alembic import context
 
 from app.db import Base, database_url, get_engine
 
+# Import model của từng module để Base.metadata biết đủ các bảng.
+from app.modules.identity import models as _identity  # noqa: F401
+
 config = context.config
 
 if config.config_file_name is not None:
