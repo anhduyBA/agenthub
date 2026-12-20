@@ -36,6 +36,8 @@ See the [demo rehearsal and five acceptance scenarios](docs/demo-script.md).
 
 Run the [admin review API demo](services/api/REVIEW.md) locally.
 
+Try the [offline invoice and support agents](agents/examples/README.md).
+
 ## Chạy local
 
 ```
