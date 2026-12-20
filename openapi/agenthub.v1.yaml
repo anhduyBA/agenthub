@@ -188,8 +188,7 @@ paths:
               - slug
               properties:
                 slug:
-                  type: string
-                  minLength: 1
+                  $ref: ../packages/contracts/manifest.v1alpha1.schema.json#/properties/metadata/properties/slug
             example:
               slug: invoice-reader
       parameters:
@@ -814,8 +813,7 @@ paths:
                   type: string
                   format: uuid
                 plan_id:
-                  type: string
-                  minLength: 1
+                  $ref: ../packages/contracts/manifest.v1alpha1.schema.json#/$defs/price/properties/id
                 accept_disclosure:
                   const: true
             example:
@@ -1221,8 +1219,7 @@ components:
           type: string
           format: uuid
         slug:
-          type: string
-          minLength: 1
+          $ref: ../packages/contracts/manifest.v1alpha1.schema.json#/properties/metadata/properties/slug
         author:
           type: string
           minLength: 1
@@ -1244,10 +1241,10 @@ components:
           type: string
           format: uuid
         version:
-          type: string
-          minLength: 1
+          $ref: ../packages/contracts/manifest.v1alpha1.schema.json#/properties/metadata/properties/version
         digest:
           type: string
+          maxLength: 71
           pattern: ^sha256:[0-9a-f]{64}$
         status:
           type: string
@@ -1278,22 +1275,20 @@ components:
           type: string
           format: uuid
         slug:
-          type: string
-          minLength: 1
+          $ref: ../packages/contracts/manifest.v1alpha1.schema.json#/properties/metadata/properties/slug
         author:
           type: string
           minLength: 1
         display_name:
-          type: string
-          minLength: 1
+          $ref: ../packages/contracts/manifest.v1alpha1.schema.json#/properties/metadata/properties/displayName
         version_id:
           type: string
           format: uuid
         version:
-          type: string
-          minLength: 1
+          $ref: ../packages/contracts/manifest.v1alpha1.schema.json#/properties/metadata/properties/version
         digest:
           type: string
+          maxLength: 71
           pattern: ^sha256:[0-9a-f]{64}$
         price:
           $ref: '#/components/schemas/Price'
@@ -1337,6 +1332,7 @@ components:
           format: uuid
         digest:
           type: string
+          maxLength: 71
           pattern: ^sha256:[0-9a-f]{64}$
         price:
           $ref: '#/components/schemas/Price'
@@ -1359,6 +1355,34 @@ components:
           - declined
     Run:
       type: object
+      allOf:
+      - if:
+          properties:
+            state: {const: succeeded}
+        then:
+          required: [output]
+          properties:
+            started_at: {type: string}
+          not:
+            required: [error]
+        else:
+          properties:
+            payment_status:
+              not: {const: captured}
+          not:
+            required: [output]
+      - if:
+          properties:
+            state: {enum: [created, offered, accepted, unavailable]}
+        then:
+          properties:
+            started_at: {type: 'null'}
+      - if:
+          properties:
+            state: {const: running}
+        then:
+          properties:
+            started_at: {type: string}
       additionalProperties: false
       required:
       - run_id
@@ -1410,7 +1434,7 @@ components:
           - credit
         amount_minor:
           type: integer
-          minimum: 0
+          minimum: 1
     LedgerEntry:
       type: object
       additionalProperties: false
@@ -1435,8 +1459,7 @@ components:
           - capture
           - reversal
         currency:
-          type: string
-          minLength: 1
+          $ref: ../packages/contracts/manifest.v1alpha1.schema.json#/$defs/price/properties/currency
         postings:
           type: array
           minItems: 2
@@ -1453,8 +1476,7 @@ components:
       - developer_share_minor
       properties:
         currency:
-          type: string
-          minLength: 1
+          $ref: ../packages/contracts/manifest.v1alpha1.schema.json#/$defs/price/properties/currency
         gross_minor:
           type: integer
           minimum: 0
@@ -1503,8 +1525,7 @@ components:
           - approved
           - rejected
         reason:
-          type: string
-          minLength: 1
+          $ref: '#/components/schemas/ReviewRequest/properties/reason'
         reviewer_id:
           type: string
           format: uuid

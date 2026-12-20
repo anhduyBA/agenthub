@@ -44,7 +44,7 @@
             "deadline_at": {"$ref": "#/$defs/time"},
             "agent_version_digest": {"$ref": "#/$defs/digest"},
             "input": {"type": "object"},
-            "connector_capabilities": {"type": "array", "items": {"type": "string", "minLength": 1}}
+            "connector_capabilities": {"type": "array", "maxItems": 0}
           },
           "required": ["rental_id", "idempotency_key", "offer_expires_at", "deadline_at", "agent_version_digest", "input", "connector_capabilities"]
         },
@@ -74,7 +74,7 @@
   ],
   "$defs": {
     "id": {"type": "string", "format": "uuid"},
-    "time": {"type": "string", "format": "date-time"},
-    "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+    "time": {"type": "string", "format": "date-time", "pattern": "(Z|[+]00:00)$"},
+    "digest": {"type": "string", "maxLength": 71, "pattern": "^sha256:[0-9a-f]{64}$"}
   }
 }

@@ -19,6 +19,12 @@ def test_digest_is_canonical(tmp_path):
 
 
 @pytest.mark.parametrize("field,value", [
+    ("metadata.slug", "bad-slug\n"), ("metadata.version", "01.2.3"),
+    ("spec.inputSchema.properties.text.$schema", "https://json-schema.org/draft-04/schema#"),
+    ("spec.inputSchema.properties.text.$dynamicRef", "#other"),
+    ("spec.pricingPlans.0.amountMinor", 2**53), ("spec.pricingPlans.0.currency", "USD\n"),
+    ("spec.execution.maxConcurrentRuns", False), ("spec.execution.timeoutSeconds", 901),
+    ("spec.disclosures.dataRetentionDaysOnHost", -1),
     ("apiVersion", "old"), ("spec.execution.command", "shell"),
     ("spec.pricingPlans.0.amountMinor", True), ("spec.pricingPlans.0.amountMinor", 1.5),
     ("spec.disclosures.developerCanReadTaskData", False),
@@ -43,3 +49,16 @@ def test_bad_yaml(tmp_path, text):
     (tmp_path / "agenthub.yaml").write_text(text)
     with pytest.raises(InvalidManifest):
         load_manifest(tmp_path)
+
+
+def test_json_digest_and_duplicate_keys(tmp_path):
+    raw, digest = load_manifest(EXAMPLE)
+    path = tmp_path / "manifest.json"
+    text = json.dumps(raw, sort_keys=True)
+    path.write_text(text.replace('"amountMinor": 500', '"amountMinor": 5e2'))
+    assert load_manifest(path)[1] == digest
+    path.write_text(text.replace('"amountMinor": 500', '"amountMinor": 1, "amountMinor": 500'))
+    with pytest.raises(InvalidManifest):
+        load_manifest(path)
+    raw["spec"]["disclosures"]["dataRetentionDaysOnHost"] += 1
+    assert validate_manifest(raw) != digest

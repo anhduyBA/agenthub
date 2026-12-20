@@ -31,6 +31,13 @@ class ManifestLoader(yaml.SafeLoader):
         return mapping
 
 
+def unique_object(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise InvalidManifest("Duplicate mapping key")
+    return obj
+
+
 def check_json(value):
     if isinstance(value, dict):
         for key, item in value.items():
@@ -38,6 +45,8 @@ def check_json(value):
                 raise InvalidManifest("Object keys must be strings")
             if key in {"$ref", "$dynamicRef", "$recursiveRef"}:
                 raise InvalidManifest("Inline embedded schemas in v1alpha1")
+            if key == "$schema" and item != Draft202012Validator.META_SCHEMA["$id"]:
+                raise InvalidManifest("Only Draft 2020-12 embedded schemas are supported")
             check_json(item)
     elif isinstance(value, list):
         for item in value:
@@ -69,7 +78,12 @@ def load_manifest(path: Path) -> tuple[dict, str]:
     if path.is_dir():
         path = path / "agenthub.yaml"
     try:
-        raw = yaml.load(path.read_text(encoding="utf8"), Loader=ManifestLoader)
+        text = path.read_text(encoding="utf8")
+        if path.suffix.lower() == ".json":
+            # YAML 1.1 can silently turn JSON numbers such as 5e2 into strings.
+            raw = json.loads(text, object_pairs_hook=unique_object)
+        else:
+            raw = yaml.load(text, Loader=ManifestLoader)
     except (OSError, yaml.YAMLError, RecursionError, ValueError, OverflowError):
         raise InvalidManifest("Cannot read manifest as unambiguous YAML/JSON") from None
     return raw, validate_manifest(raw)
