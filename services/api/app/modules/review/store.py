@@ -1,3 +1,4 @@
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from threading import Lock
@@ -37,7 +38,7 @@ class Version:
             version=self.manifest["metadata"]["version"],
             digest=self.digest,
             status="pending",
-            manifest=self.manifest,
+            manifest=deepcopy(self.manifest),
         )
 
     def listing(self):
@@ -50,8 +51,8 @@ class Version:
             display_name=meta["displayName"],
             version=meta["version"],
             digest=self.digest,
-            price=spec["pricingPlans"][0],
-            disclosures=spec["disclosures"],
+            price=deepcopy(spec["pricingPlans"][0]),
+            disclosures=deepcopy(spec["disclosures"]),
             scopes=[s for connector in spec["connectors"] for s in connector["scopes"]],
             online=self.online,
             refund_policy="Only validated successes are charged. Contact support to dispute a charge.",
@@ -69,7 +70,8 @@ class MemoryStore:
     """Single-worker seam. Supply versions oldest first. No cross-module DB imports."""
 
     def __init__(self, versions=()):
-        self._versions = {v.version_id: v for v in versions}
+        # A frozen Version still contains mutable JSON supplied by Listing.
+        self._versions = {v.version_id: deepcopy(v) for v in versions}
         self._audit: dict[UUID, Review] = {}
         self._keys: dict[tuple[UUID, UUID, UUID], Decision] = {}
         self._lock = Lock()

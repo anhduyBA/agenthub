@@ -1,11 +1,13 @@
 from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
+from dataclasses import replace
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 
-from agenthub_review import load_manifest
+from agenthub_review import load_manifest, validate_manifest
 from services.api.app.main import app
 from services.api.app.modules.review.routes import Principal, current_principal
 from services.api.app.modules.review.store import (
@@ -119,3 +121,58 @@ def test_racing_reviewers(setup):
 
     with ThreadPoolExecutor(2) as pool:
         assert sorted(pool.map(decide, ["approved", "rejected"])) == [200, 409]
+
+
+@pytest.mark.parametrize("decision", ["approved", "rejected"])
+def test_reason_required_and_final_decision(setup, decision):
+    client, _, url = setup
+    login("admin")
+    key = headers()
+    assert client.post(url, headers=key, json={"decision": decision}).status_code == 422
+    body = {**BODY, "decision": decision}
+    assert client.post(url, headers=key, json=body).status_code == 200
+    login("admin")
+    opposite = "approved" if decision == "rejected" else "rejected"
+    response = client.post(url, headers=key, json={**body, "decision": opposite})
+    assert response.status_code == 409 and response.json()["code"] == "conflict"
+    assert bool(client.get(CATALOG).json()) == (decision == "approved")
+
+
+def test_review_snapshot_isolated(setup):
+    client, row, url = setup
+    login("admin")
+    store = app.state.review_store
+    row.manifest["spec"]["pricingPlans"][0]["amountMinor"] = 1
+    store.pending()[0]["manifest"]["spec"]["disclosures"][
+        "developerCanReadTaskData"
+    ] = False
+    assert validate_manifest(client.get(QUEUE).json()[0]["manifest"]) == row.digest
+    assert client.post(url, headers=headers(), json=BODY).status_code == 200
+    store.catalog()[row.agent_id]["price"]["amountMinor"] = 999
+    listing = client.get(CATALOG).json()[0]
+    assert listing["price"]["amountMinor"] == 500
+    assert listing["disclosures"]["developerCanReadTaskData"] is True
+
+
+@pytest.mark.parametrize("decision", ["approved", "rejected"])
+def test_latest_approved_only(setup, decision):
+    client, row, url = setup
+    login("admin")
+    changed = deepcopy(row.manifest)
+    changed["metadata"]["version"] = "0.2.0"
+    newer = replace(
+        row, version_id=uuid4(), manifest=changed, digest=validate_manifest(changed)
+    )
+    app.state.review_store = MemoryStore([row, newer])
+    key = headers()
+    assert client.post(url, headers=key, json=BODY).status_code == 200
+    assert client.get(CATALOG).json()[0]["digest"] == row.digest
+    response = client.post(
+        f"{QUEUE}/{newer.version_id}/review",
+        headers=key,
+        json={**BODY, "decision": decision},
+    )
+    assert response.status_code == 200
+    detail = client.get(f"{CATALOG}/{row.agent_id}").json()
+    assert detail["digest"] == (newer.digest if decision == "approved" else row.digest)
+    assert client.get(CATALOG).json() == [detail]
