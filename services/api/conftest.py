@@ -14,6 +14,7 @@ from app.db import get_engine
 from app.modules.identity.models import User
 from app.modules.registry.models import Agent, AgentVersion
 from app.modules.rental.models import Rental
+from app.modules.run.models import Run
 
 ALEMBIC_INI = Path(__file__).resolve().parent / "alembic.ini"
 
@@ -93,3 +94,11 @@ def rental(session, renter, agent_version) -> Rental:
     session.add(rental)
     session.flush()
     return rental
+
+
+@pytest.fixture
+def run(session, rental) -> Run:
+    run = Run(rental_id=rental.id, idempotency_key="fixture-run")
+    session.add(run)
+    session.flush()
+    return run

@@ -10,6 +10,7 @@ from alembic import context
 from app.db import Base, database_url, get_engine
 
 # Import model của từng module để Base.metadata biết đủ các bảng.
+from app.modules.billing import models as _billing  # noqa: F401
 from app.modules.identity import models as _identity  # noqa: F401
 from app.modules.registry import models as _registry  # noqa: F401
 from app.modules.rental import models as _rental  # noqa: F401
