@@ -4,11 +4,12 @@ Thông tin kết nối đọc từ biến môi trường, không ghi trong code.
 """
 
 import os
+from collections.abc import Iterator
 from functools import lru_cache
 
 from sqlalchemy import Engine, MetaData, create_engine
 from sqlalchemy.engine import URL
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.orm import DeclarativeBase, Session
 
 # Đặt tên cố định cho khoá và ràng buộc để Alembic sinh migration ổn định
 # và tên ràng buộc giống nhau trên máy mọi người.
@@ -41,3 +42,9 @@ def database_url() -> URL:
 @lru_cache
 def get_engine() -> Engine:
     return create_engine(database_url(), pool_pre_ping=True)
+
+
+def get_db() -> Iterator[Session]:
+    """Dependency của FastAPI: một Session cho mỗi request. Test thay bằng Session rollback."""
+    with Session(get_engine()) as db:
+        yield db

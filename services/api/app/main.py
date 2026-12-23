@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 
+from .modules.identity.routes import router as identity_router
 from .modules.ledger import Ledger, MemoryRepository
 from .modules.ledger.routes import router as ledger_router
 from .modules.review.routes import catalog_stub, router
@@ -12,6 +13,8 @@ app = FastAPI(title="AgentHub API")
 def health() -> dict[str, str]:
     return {"status": "ok"}
 
+
+app.include_router(identity_router)
 
 app.state.review_store = MemoryStore()
 app.include_router(router)

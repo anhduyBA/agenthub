@@ -6,7 +6,9 @@ from datetime import datetime
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Uuid, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db import Base
+# Import tương đối: test của Duy nạp app qua `services.api.app`, còn Alembic qua `app`.
+# Import tuyệt đối `app.db` sẽ khai báo bảng hai lần trên cùng một Base.
+from ...db import Base
 
 ROLES = ("end_user", "developer", "admin")
 

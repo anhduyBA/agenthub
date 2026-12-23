@@ -6,7 +6,11 @@ from fastapi import APIRouter, Depends, Header, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.orm import Session
 
+from ...db import get_db
+from ..identity.tokens import find_account
 from .store import Decision, MemoryStore, Review, ReviewError
 
 
@@ -16,9 +20,18 @@ class Principal:
     role: Literal["end_user", "developer", "admin"]
 
 
-def current_principal() -> Principal:
-    """Fail closed until Identity supplies a verified account via dependency injection."""
-    raise ReviewError(401, "unauthorized", "Account session required")
+bearer = HTTPBearer(auto_error=False)
+
+
+def current_principal(
+    db: Annotated[Session, Depends(get_db)],
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+) -> Principal:
+    """Fail closed: only a live Identity session yields an account."""
+    account = find_account(db, credentials.credentials) if credentials else None
+    if account is None:
+        raise ReviewError(401, "unauthorized", "Account session required")
+    return Principal(account.id, account.role)
 
 
 def admin(actor: Annotated[Principal, Depends(current_principal)]) -> Principal:
