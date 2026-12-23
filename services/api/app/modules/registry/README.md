@@ -24,6 +24,19 @@ version. Không có image: agent chạy trên máy developer.
 - Gửi lại cùng key và cùng nội dung trả kết quả cũ; khác nội dung trả
   `409 idempotency_conflict`. INSERT chạy trong savepoint nên lỗi trùng chỉ huỷ dòng đó.
 
+## Duyệt và catalog (`store.py`)
+
+`SqlReviewStore(db)` có cùng giao diện `pending()` / `decide()` / `catalog()` với
+`MemoryStore` của Duy; `review.routes.get_store` trả bản SQL. Test và `review_demo.py`
+muốn dùng bộ nhớ thì ghi đè `app.dependency_overrides[get_store]`.
+
+- `decide`: ghi dòng duyệt rồi đổi `pending -> quyết định` trong một savepoint. Hai
+  admin duyệt cùng lúc: index unique trên `version_id` chọn một người, người kia nhận
+  `409 conflict`. Cùng admin, cùng key: trả lại quyết định cũ.
+- `catalog`: mỗi agent lấy version **được duyệt** nộp sau cùng (`DISTINCT ON`), nên bản
+  mới đang chờ hay bị từ chối không che bản đã duyệt. `online` tạm là `false` cho tới khi
+  có trạng thái host từ relay của Châu.
+
 ## Cửa công khai (`versions.py`)
 
 - `approved_version(db, version_id)`: điều khoản của version đã duyệt, cho Rental.

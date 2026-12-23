@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Request
+from fastapi import APIRouter, Depends, Header
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
@@ -11,7 +11,8 @@ from sqlalchemy.orm import Session
 
 from ...db import get_db
 from ..identity.tokens import find_account
-from .store import Decision, MemoryStore, Review, ReviewError
+from ..registry.store import SqlReviewStore
+from .store import Decision, Review, ReviewError
 
 
 @dataclass(frozen=True)
@@ -40,8 +41,9 @@ def admin(actor: Annotated[Principal, Depends(current_principal)]) -> Principal:
     return actor
 
 
-def get_store(request: Request) -> MemoryStore:
-    return request.app.state.review_store
+def get_store(db: Annotated[Session, Depends(get_db)]) -> SqlReviewStore:
+    """Listing in Postgres. Tests swap in MemoryStore via dependency_overrides."""
+    return SqlReviewStore(db)
 
 
 class ReviewRoute(APIRoute):
@@ -68,7 +70,7 @@ class ReviewRoute(APIRoute):
 
 router = APIRouter(prefix="/v1/admin/versions", route_class=ReviewRoute)
 catalog_stub = APIRouter(prefix="/v1/agents", route_class=ReviewRoute)
-Store = Annotated[MemoryStore, Depends(get_store)]
+Store = Annotated[SqlReviewStore, Depends(get_store)]
 Admin = Annotated[Principal, Depends(admin)]
 
 

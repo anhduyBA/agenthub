@@ -9,7 +9,7 @@ from fastapi import Header
 
 from agenthub_review import load_manifest
 from app.main import app
-from app.modules.review.routes import Principal, current_principal
+from app.modules.review.routes import Principal, current_principal, get_store
 from app.modules.review.store import MemoryStore, ReviewError, Version
 
 token = os.environ["AGENTHUB_DEMO_ADMIN_TOKEN"]
@@ -31,3 +31,4 @@ def demo_account(authorization: str = Header(default="")):
 
 
 app.dependency_overrides[current_principal] = demo_account
+app.dependency_overrides[get_store] = lambda: app.state.review_store

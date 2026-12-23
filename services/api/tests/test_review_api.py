@@ -9,7 +9,11 @@ from fastapi.testclient import TestClient
 
 from agenthub_review import load_manifest, validate_manifest
 from services.api.app.main import app
-from services.api.app.modules.review.routes import Principal, current_principal
+from services.api.app.modules.review.routes import (
+    Principal,
+    current_principal,
+    get_store,
+)
 from services.api.app.modules.review.store import (
     Decision,
     MemoryStore,
@@ -28,8 +32,9 @@ def setup():
         Path(__file__).resolve().parents[3] / "docs/manifest.example.yaml"
     )
     version = Version(uuid4(), uuid4(), "Duy", digest, manifest)
-    previous = app.state.review_store
+    previous = getattr(app.state, "review_store", None)
     app.state.review_store = MemoryStore([version])
+    app.dependency_overrides[get_store] = lambda: app.state.review_store
     with TestClient(app) as client:
         yield client, version, f"{QUEUE}/{version.version_id}/review"
     app.dependency_overrides.clear()
