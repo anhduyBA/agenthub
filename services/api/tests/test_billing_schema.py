@@ -27,12 +27,13 @@ def post(session, run, kind, postings, currency="USD", reason=None):
     session.add_all(
         LedgerEntry(
             transaction_id=transaction.id,
+            line=line,
             account=account,
             side=side,
             amount_minor=amount,
             currency=currency,
         )
-        for account, side, amount in postings
+        for line, (account, side, amount) in enumerate(postings, start=1)
     )
     session.flush()
     return transaction
@@ -66,6 +67,7 @@ def test_transaction_must_balance_per_currency(session, run):
     session.add(
         LedgerEntry(
             transaction_id=transaction.id,
+            line=2,
             account="reserved",
             side="credit",
             amount_minor=500,
@@ -150,12 +152,29 @@ def test_unknown_kind_is_rejected(session, run):
         ("amount_minor", 0, "ck_ledger_entries_amount_positive"),
         ("amount_minor", -500, "ck_ledger_entries_amount_positive"),
         ("currency", "usd", "ck_ledger_entries_currency_format"),
+        ("line", 0, "ck_ledger_entries_line_positive"),
     ],
 )
 def test_invalid_entry_fields_are_rejected(session, run, field, value, constraint):
     transaction = post(session, run, "hold", [])
-    values = {"account": "reserved", "side": "credit", "amount_minor": 500}
+    values = {"line": 1, "account": "reserved", "side": "credit", "amount_minor": 500}
     values = values | {"currency": "USD", field: value}
     session.add(LedgerEntry(transaction_id=transaction.id, **values))
     with pytest.raises(IntegrityError, match=constraint):
+        session.flush()
+
+
+def test_line_numbers_are_unique_per_transaction(session, run):
+    transaction = post(session, run, "hold", HOLD)
+    session.add(
+        LedgerEntry(
+            transaction_id=transaction.id,
+            line=1,
+            account="payer",
+            side="debit",
+            amount_minor=1,
+            currency="USD",
+        )
+    )
+    with pytest.raises(IntegrityError, match="uq_ledger_entries_transaction_id_line"):
         session.flush()

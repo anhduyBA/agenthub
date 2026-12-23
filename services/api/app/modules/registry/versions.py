@@ -1,6 +1,7 @@
 """Cửa công khai của Registry cho module khác: đọc version đã duyệt, không lộ model DB."""
 
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -44,3 +45,15 @@ def approved_version(db: Session, version_id: uuid.UUID) -> ApprovedVersion | No
         scopes=[scope for c in spec["connectors"] for scope in c["scopes"]],
         input_schema=spec["inputSchema"],
     )
+
+
+def version_owners(
+    db: Session, version_ids: Iterable[uuid.UUID]
+) -> dict[uuid.UUID, uuid.UUID]:
+    """Developer sở hữu từng version, bất kể trạng thái duyệt (dùng cho sổ cái cũ)."""
+    rows = db.execute(
+        select(AgentVersion.id, Agent.developer_user_id)
+        .join(Agent, Agent.id == AgentVersion.agent_id)
+        .where(AgentVersion.id.in_(set(version_ids)))
+    )
+    return dict(rows.all())

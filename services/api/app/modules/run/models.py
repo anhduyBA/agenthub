@@ -19,7 +19,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db import Base
+from ...db import Base
 
 # Trạng thái theo plan mục 3.5.
 RUN_STATUSES = (

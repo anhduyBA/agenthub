@@ -1,13 +1,15 @@
 """Cửa công khai của Rental cho Run API: kiểm tra rental trước khi giữ tiền và tạo run."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..ledger import RentalSnapshot
-from ..registry.versions import approved_version
+from ..registry.versions import approved_version, version_owners
 from ..review.store import ReviewError
 from .models import Rental
 
@@ -46,3 +48,20 @@ def rental_for_run(
         digest=rental.agent_version_digest,
         input_schema=version.input_schema,
     )
+
+
+def rental_terms(db: Session, rental_ids: Iterable[UUID]) -> dict[UUID, RentalSnapshot]:
+    """Điều khoản tiền đã chốt của từng rental, kể cả rental đã hết hạn hay bị thu hồi."""
+    rentals = db.scalars(select(Rental).where(Rental.id.in_(set(rental_ids)))).all()
+    owners = version_owners(db, {rental.agent_version_id for rental in rentals})
+    return {
+        rental.id: RentalSnapshot(
+            rental_id=rental.id,
+            renter_user_id=rental.renter_user_id,
+            developer_user_id=owners[rental.agent_version_id],
+            currency=rental.currency,
+            amount_minor=rental.price_amount_minor,
+            fee_bps=rental.fee_bps,
+        )
+        for rental in rentals
+    }

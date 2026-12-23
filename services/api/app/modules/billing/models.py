@@ -23,14 +23,16 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    SmallInteger,
     String,
+    UniqueConstraint,
     Uuid,
     func,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db import Base
+from ...db import Base
 
 TRANSACTION_KINDS = ("hold", "capture", "release")
 ACCOUNTS = ("payer", "reserved", "developer", "platform")
@@ -79,6 +81,8 @@ class LedgerEntry(Base):
         CheckConstraint(f"side IN {SIDES}", name="side_valid"),
         CheckConstraint("amount_minor > 0", name="amount_positive"),
         CheckConstraint("currency ~ '^[A-Z]{3}$'", name="currency_format"),
+        CheckConstraint("line >= 1", name="line_positive"),
+        UniqueConstraint("transaction_id", "line"),
         {"schema": "billing"},
     )
 
@@ -88,6 +92,8 @@ class LedgerEntry(Base):
     transaction_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("billing.ledger_transactions.id"), index=True
     )
+    # Thứ tự dòng trong bút toán (1, 2, 3...): đọc lại đúng thứ tự đã ghi.
+    line: Mapped[int] = mapped_column(SmallInteger)
     account: Mapped[str] = mapped_column(String(16))
     side: Mapped[str] = mapped_column(String(6))
     # Luôn dương, đơn vị nhỏ nhất của currency (cent); chiều tiền nằm ở `side`.
