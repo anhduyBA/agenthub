@@ -1,19 +1,47 @@
-# Ví dụ manifest của thiết kế cũ (platform-hosted). Không dùng cho code mới;
-# xem schema v1alpha1 đề xuất trong docs/AGENTHUB_PLATFORM_PLAN.md.
-name: invoice-extractor
-version: 1.2.0
-runtime: python3.12
-entrypoint: agent.main:run
-models:                       # nền tảng cấp quyền qua Model Gateway, dev không giữ key
-  - id: claude-sonnet-5-5
-    max_tokens_per_run: 200000
-connectors:                   # khách phải đồng ý từng scope khi thuê
-  - gmail.read
-  - gdrive.write
-resources: { cpu: 1, memory: 2Gi, timeout: 600s }
-pricing:
-  - plan: per_run
-    price_usd: 0.50
-  - plan: monthly
-    price_usd: 29
-eval: ./eval/cases.jsonl      # bắt buộc, dùng cho review tự động
+apiVersion: agenthub.io/v1alpha1
+kind: Agent
+metadata:
+  slug: invoice-reader
+  version: 0.1.0
+  displayName: Invoice Reader
+spec:
+  execution:
+    location: developer_host
+    adapter: local_process
+    timeoutSeconds: 60
+    maxConcurrentRuns: 1
+  inputSchema:
+    type: object
+    additionalProperties: false
+    required: [text]
+    properties:
+      text: {type: string, minLength: 1, maxLength: 20000}
+  outputSchema:
+    type: object
+    additionalProperties: false
+    required: [vendor, invoice_number, date, currency, subtotal, tax, total, line_items, warnings]
+    properties:
+      vendor: {type: [string, 'null']}
+      invoice_number: {type: [string, 'null']}
+      date: {type: [string, 'null'], format: date}
+      currency: {type: [string, 'null'], pattern: '^[A-Z]{3}$'}
+      subtotal: {type: [number, 'null']}
+      tax: {type: [number, 'null']}
+      total: {type: [number, 'null']}
+      line_items:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [description, quantity, amount]
+          properties:
+            description: {type: string}
+            quantity: {type: [number, 'null']}
+            amount: {type: [number, 'null']}
+      warnings: {type: array, items: {type: string}}
+  connectors: []
+  pricingPlans:
+    - {id: per_run_v1, mode: per_successful_run, currency: USD, amountMinor: 500}
+  disclosures:
+    developerCanReadTaskData: true
+    dataRetentionDaysOnHost: 0

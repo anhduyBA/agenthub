@@ -1,28 +1,53 @@
 # AgentHub
 
-Nền tảng trung gian để developer đăng AI agent và end user thuê agent theo tác vụ hoặc thời gian. Thiết kế mới đề xuất agent, model và connector chạy trên máy/VM của developer; AgentHub vận hành marketplace, kết nối, cấp quyền, thanh toán qua đối tác và chia doanh thu. Xem [kế hoạch tổng thể, kiến trúc và SRS](docs/AGENTHUB_PLATFORM_PLAN.md).
+Sàn thuê AI agent cho Hong Kong AI Agents Challenge 2026–2027. Hạn vòng loại 3/1/2027.
+Agent chạy trên máy developer qua WSS outbound. Developer tự trả tiền model và có
+thể đọc dữ liệu tác vụ. Người thuê xác nhận disclosure trước khi thuê. Demo dùng
+sổ cái kép giả lập, giá cố định khi thành công, phí mặc định 15%. Xem [kế hoạch tổng thể, kiến trúc và SRS](docs/AGENTHUB_PLATFORM_PLAN.md).
 
-Dự án dự thi **Hong Kong AI Agents Challenge 2026–2027**. Hạn nộp hồ sơ vòng loại: **3/1/2027**.
+Hai file Word và các mô tả sandbox/gateway cũ chỉ để tham khảo. Xem [ADR 0003](docs/adr/0003-developer-hosted-runtime.md),
+[threat model](docs/threat-model.md), [Run v1](docs/run-protocol-v1.md),
+[manifest](docs/manifest.example.yaml) và [OpenAPI 3.1](openapi/agenthub.v1.yaml).
 
-Hai file `.docx` trong `docs/` và `docs/manifest.example.yaml` mô tả phương án cũ, nơi nền tảng tự host agent. Kế hoạch Markdown mới là bản đề xuất để nhóm 4 developer chốt trước khi tiếp tục triển khai.
+- Duy phụ trách hợp đồng, duyệt listing, agent mẫu và tích hợp.
+- Châu phụ trách ghép máy, presence, relay, hạ tầng và credential broker.
+- Tâm phụ trách Host CLI, adapter, Run API và SSE.
+- Tân phụ trách tài khoản, listing, catalog, rental và sổ cái.
+- Thạch phụ trách web marketplace và console.
 
-## Cấu trúc repo
+## M0 contracts and web mock
 
+From the repo root, use Python 3.12 in an activated virtual environment.
+
+```powershell
+python -m pip install -r packages/contracts/requirements-test.txt
+python -m openapi_spec_validator openapi/agenthub.v1.yaml
+python -m pytest packages/contracts -q
+./scripts/mock-api.ps1
 ```
-agenthub/
-  apps/web/             # marketplace + dev/end-user console
-  services/api/         # FastAPI modular monolith (control plane)
-  services/runner/      # đề xuất: dispatch + relay tới Developer Host
-  services/gateway/     # đề xuất: connector credential broker
-  packages/sdk-python/  # đề xuất: SDK/CLI + Developer Host
-  agents/examples/      # agent mẫu
-  infra/                # Docker Compose, Jenkins, triển khai
-  docs/adr/             # quyết định kiến trúc
+
+Or run `python scripts/mock_api.py --port 4010`. Open http://127.0.0.1:4010/v1/agents.
+Local HTTP routes and responses come from OpenAPI examples. No auth, validation,
+persistence or WSS here. SSE sends one example then closes. Use synthetic data only.
+
+For publishing, install the [manifest validator and eval checks](services/review/README.md).
+
+See the [demo rehearsal and five acceptance scenarios](docs/demo-script.md).
+
+Run the [admin review API demo](services/api/REVIEW.md) locally.
+
+Try the [offline invoice and support agents](agents/examples/README.md).
+
+## Verify M0
+
+```powershell
+python -m pip install -r scripts/e2e/requirements.txt ./services/review
+python -m pytest -q -rs
+python -m scripts.e2e.scenario1
 ```
 
-## Tình trạng hiện tại
-
-Repository mới chạy API `/health`, PostgreSQL/pgvector, Redis, MinIO và các bài test hạ tầng. Marketplace, thanh toán, Developer Host, relay và connector chưa được xây dựng. [Bốn module lớn, người phụ trách và lộ trình](docs/AGENTHUB_PLATFORM_PLAN.md#7-kế-hoạch-triển-khai-theo-giai-đoạn) nằm trong bản kế hoạch.
+[Scenario 1](scripts/e2e/README.md) runs locally by default. Scenarios 2–5 are
+explicitly skipped until the broker, PSP and other team integrations land.
 
 ## Chạy local
 

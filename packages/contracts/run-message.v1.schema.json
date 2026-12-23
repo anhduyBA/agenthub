@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Run protocol v1 WSS frame",
+  "type": "object",
+  "required": ["v", "type", "event_id", "run_id", "seq", "sent_at"],
+  "properties": {
+    "v": {"const": 1},
+    "type": {"type": "string"},
+    "event_id": {"$ref": "#/$defs/id"},
+    "run_id": {"oneOf": [{"$ref": "#/$defs/id"}, {"type": "null"}]},
+    "seq": {"type": "integer", "minimum": 1},
+    "sent_at": {"$ref": "#/$defs/time"}
+  },
+  "unevaluatedProperties": false,
+  "oneOf": [
+    {
+      "properties": {
+        "type": {"const": "host.hello"}, "run_id": {"type": "null"},
+        "host_id": {"$ref": "#/$defs/id"},
+        "agent_version_digests": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/digest"}}
+      },
+      "required": ["host_id", "agent_version_digests"]
+    },
+    {
+      "properties": {"type": {"const": "host.heartbeat"}, "run_id": {"type": "null"}}
+    },
+    {
+      "properties": {
+        "type": {"const": "error"}, "code": {"$ref": "error-code.v1.schema.json"},
+        "message": {"type": "string", "maxLength": 500}
+      },
+      "required": ["code", "message"]
+    },
+    {
+      "properties": {"run_id": {"$ref": "#/$defs/id"}, "lease_id": {"$ref": "#/$defs/id"}},
+      "required": ["lease_id"],
+      "oneOf": [
+        {
+          "properties": {
+            "type": {"const": "run.offer"},
+            "rental_id": {"$ref": "#/$defs/id"},
+            "idempotency_key": {"$ref": "#/$defs/id"},
+            "offer_expires_at": {"$ref": "#/$defs/time"},
+            "deadline_at": {"$ref": "#/$defs/time"},
+            "agent_version_digest": {"$ref": "#/$defs/digest"},
+            "input": {"type": "object"},
+            "connector_capabilities": {"type": "array", "maxItems": 0}
+          },
+          "required": ["rental_id", "idempotency_key", "offer_expires_at", "deadline_at", "agent_version_digest", "input", "connector_capabilities"]
+        },
+        {"properties": {"type": {"enum": ["run.accept", "run.started", "run.cancel", "run.cancelled"]}}},
+        {
+          "properties": {"type": {"const": "run.ack"}, "ack_event_id": {"$ref": "#/$defs/id"}},
+          "required": ["ack_event_id"]
+        },
+        {
+          "properties": {"type": {"enum": ["run.reject", "run.failed"]}, "code": {"$ref": "error-code.v1.schema.json"}},
+          "required": ["code"]
+        },
+        {
+          "properties": {
+            "type": {"const": "run.progress"},
+            "percent": {"type": "integer", "minimum": 0, "maximum": 100},
+            "message": {"type": "string", "maxLength": 500}
+          },
+          "required": ["percent"]
+        },
+        {
+          "properties": {"type": {"const": "run.result"}, "output": {"type": "object"}},
+          "required": ["output"]
+        }
+      ]
+    }
+  ],
+  "$defs": {
+    "id": {"type": "string", "format": "uuid"},
+    "time": {"type": "string", "format": "date-time", "pattern": "(Z|[+]00:00)$"},
+    "digest": {"type": "string", "maxLength": 71, "pattern": "^sha256:[0-9a-f]{64}$"}
+  }
+}

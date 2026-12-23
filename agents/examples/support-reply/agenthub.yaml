@@ -1,0 +1,36 @@
+apiVersion: agenthub.io/v1alpha1
+kind: Agent
+metadata:
+  slug: support-reply
+  version: 0.1.0
+  displayName: Support Reply
+spec:
+  execution:
+    location: developer_host
+    adapter: local_process
+    timeoutSeconds: 60
+    maxConcurrentRuns: 1
+  inputSchema:
+    type: object
+    additionalProperties: false
+    required: [message]
+    properties:
+      message: {type: string, minLength: 1, maxLength: 4000}
+      company: {type: string, maxLength: 120}
+      kb: {type: array, maxItems: 20, items: {type: string, maxLength: 2000}}
+  outputSchema:
+    type: object
+    additionalProperties: false
+    required: [language, category, escalate, escalate_reason, reply]
+    properties:
+      language: {enum: [en, zh-Hant]}
+      category: {enum: [billing, refund, technical, account, other]}
+      escalate: {type: boolean}
+      escalate_reason: {type: [string, 'null']}
+      reply: {type: string, minLength: 1}
+  connectors: []
+  pricingPlans:
+    - {id: per_run_v1, mode: per_successful_run, currency: USD, amountMinor: 500}
+  disclosures:
+    developerCanReadTaskData: true
+    dataRetentionDaysOnHost: 0

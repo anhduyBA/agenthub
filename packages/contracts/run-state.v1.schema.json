@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Run v1 state",
+  "type": "string",
+  "enum": ["created", "offered", "accepted", "running", "succeeded", "failed", "unavailable", "cancelled", "timed_out", "interrupted"],
+  "x-transitions": {
+    "created": ["offered", "unavailable", "cancelled", "failed"],
+    "offered": ["accepted", "unavailable", "cancelled"],
+    "accepted": ["running", "failed", "cancelled", "timed_out", "interrupted"],
+    "running": ["succeeded", "failed", "cancelled", "timed_out", "interrupted"]
+  }
+}

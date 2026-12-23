@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AgentHub v1 HTTP and relay error codes",
+  "type": "string",
+  "enum": [
+    "unauthorized", "forbidden", "not_found", "invalid_request", "invalid_manifest",
+    "conflict", "idempotency_conflict", "device_revoked", "host_offline",
+    "offer_expired", "offer_rejected", "lease_expired", "invalid_sequence",
+    "invalid_frame", "payload_too_large", "adapter_failed", "invalid_output",
+    "cancelled", "timed_out", "interrupted", "payment_failed", "internal_error"
+  ]
+}
