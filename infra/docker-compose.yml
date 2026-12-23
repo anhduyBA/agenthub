@@ -3,7 +3,9 @@ name: agenthub
 services:
   api:
     build:
-      context: ../services/api
+      # Gốc repo: API cần package services/review (validate_manifest) và packages/contracts.
+      context: ..
+      dockerfile: services/api/Dockerfile
     image: agenthub-api:local
     restart: unless-stopped
     environment:

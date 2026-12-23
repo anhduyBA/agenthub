@@ -5,13 +5,17 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt \
+# Build từ gốc repo (infra/docker-compose.yml). Package review cần schema manifest
+# trong packages/contracts khi cài, nên copy cả hai trước.
+COPY services/api/requirements.txt .
+COPY packages/contracts ./packages/contracts
+COPY services/review ./services/review
+RUN pip install --no-cache-dir -r requirements.txt ./services/review \
     && useradd --create-home --uid 10001 appuser
 
-COPY --chown=appuser:appuser app ./app
-COPY --chown=appuser:appuser alembic.ini ./
-COPY --chown=appuser:appuser migrations ./migrations
+COPY --chown=appuser:appuser services/api/app ./app
+COPY --chown=appuser:appuser services/api/alembic.ini ./
+COPY --chown=appuser:appuser services/api/migrations ./migrations
 USER appuser
 
 EXPOSE 8000
