@@ -24,7 +24,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db import Base
+from ...db import Base
 
 RENTAL_STATUSES = ("active", "expired", "revoked")
 PAYMENT_STATUSES = ("simulated", "authorized", "declined")
