@@ -3,8 +3,8 @@
 .venv/
 **/__pycache__/
 **/*.py[cod]
-docs/
-agents/
+**/.pytest_cache/
+**/.ruff_cache/
+docs/*.docx
 apps/
-packages/
 infra/jenkins/

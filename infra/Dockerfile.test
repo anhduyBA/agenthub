@@ -5,11 +5,16 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /workspace
 
+# Chạy toàn bộ test của repo như bước "Verify M0" trong README.
+# Copy requirements trước để giữ cache pip khi chỉ đổi code.
 COPY requirements-dev.txt .
 COPY services/api/requirements.txt ./services/api/requirements.txt
-RUN pip install --no-cache-dir -r requirements-dev.txt -r services/api/requirements.txt
+# Package review đóng gói kèm schema manifest trong packages/contracts.
+COPY packages/contracts ./packages/contracts
+COPY scripts/e2e/requirements.txt ./scripts/e2e/requirements.txt
+COPY services/review ./services/review
+RUN pip install --no-cache-dir -r requirements-dev.txt -r scripts/e2e/requirements.txt ./services/review
 
-COPY tests ./tests
-COPY services/api ./services/api
+COPY . .
 
-CMD ["sh", "-c", "ruff check . && ruff format --check . && python -m pytest -q"]
+CMD ["sh", "-c", "ruff check . && ruff format --check . && python -m pytest -q -rs"]

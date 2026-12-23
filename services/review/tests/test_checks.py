@@ -1,7 +1,14 @@
 from agenthub_review.checks import _MISSING, get_path, run_check
 
-OUT = {"total": 1250.0, "currency": "HKD", "items": [{"amount": 450}], "reply": "Please use Forgot password",
-       "warnings": [], "flag": False, "none": None}
+OUT = {
+    "total": 1250.0,
+    "currency": "HKD",
+    "items": [{"amount": 450}],
+    "reply": "Please use Forgot password",
+    "warnings": [],
+    "flag": False,
+    "none": None,
+}
 
 
 def test_get_path():
@@ -17,7 +24,9 @@ def ok(check):
 
 def test_check_types():
     assert ok({"type": "equals", "path": "currency", "value": "HKD"})
-    assert ok({"type": "equals", "path": "currency", "value": "hkd", "ignore_case": True})
+    assert ok(
+        {"type": "equals", "path": "currency", "value": "hkd", "ignore_case": True}
+    )
     assert not ok({"type": "equals", "path": "currency", "value": "hkd"})
     assert ok({"type": "equals", "path": "none", "value": None})
     assert ok({"type": "equals", "path": "flag", "value": False})
@@ -36,4 +45,6 @@ def test_check_types():
 def test_failed_check_explains():
     r = run_check(OUT, {"type": "equals", "path": "missing", "value": 1})
     assert not r.passed and "không có" in r.detail
-    assert not run_check(OUT, {"type": "regex", "path": "reply", "value": "("}).passed  # regex lỗi = không đạt
+    assert not run_check(
+        OUT, {"type": "regex", "path": "reply", "value": "("}
+    ).passed  # regex lỗi = không đạt

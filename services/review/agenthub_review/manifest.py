@@ -1,4 +1,5 @@
 """Validate before publishing. The same canonical bytes are used for storage and identity."""
+
 import hashlib
 import json
 from pathlib import Path
@@ -46,7 +47,9 @@ def check_json(value):
             if key in {"$ref", "$dynamicRef", "$recursiveRef"}:
                 raise InvalidManifest("Inline embedded schemas in v1alpha1")
             if key == "$schema" and item != Draft202012Validator.META_SCHEMA["$id"]:
-                raise InvalidManifest("Only Draft 2020-12 embedded schemas are supported")
+                raise InvalidManifest(
+                    "Only Draft 2020-12 embedded schemas are supported"
+                )
             check_json(item)
     elif isinstance(value, list):
         for item in value:
@@ -61,8 +64,11 @@ def validate_manifest(raw: dict) -> str:
         check_json(raw)
         VALIDATOR.validate(raw)
         spec = raw["spec"]
-        for schema in [spec["inputSchema"], spec["outputSchema"],
-                       *(c["configSchema"] for c in spec["connectors"])]:
+        for schema in [
+            spec["inputSchema"],
+            spec["outputSchema"],
+            *(c["configSchema"] for c in spec["connectors"]),
+        ]:
             Draft202012Validator.check_schema(schema)
         canonical = rfc8785.dumps(raw)
     except (SchemaError, ValidationError) as exc:

@@ -1,4 +1,5 @@
 """Các loại check dùng trong eval/cases.jsonl."""
+
 import re
 from typing import Any
 
@@ -15,7 +16,11 @@ def get_path(obj: Any, path: str | None) -> Any:
     for part in path.split("."):
         if isinstance(cur, dict) and part in cur:
             cur = cur[part]
-        elif isinstance(cur, list) and part.lstrip("-").isdigit() and -len(cur) <= int(part) < len(cur):
+        elif (
+            isinstance(cur, list)
+            and part.lstrip("-").isdigit()
+            and -len(cur) <= int(part) < len(cur)
+        ):
             cur = cur[int(part)]
         else:
             return _MISSING
@@ -39,7 +44,11 @@ def _equals(actual, c):
 
 
 def _approx(actual, c):
-    return _is_num(actual) and _is_num(c.get("value")) and abs(actual - c["value"]) <= c.get("tol", 0.01)
+    return (
+        _is_num(actual)
+        and _is_num(c.get("value"))
+        and abs(actual - c["value"]) <= c.get("tol", 0.01)
+    )
 
 
 def _contains(actual, c):
@@ -52,7 +61,9 @@ def _contains(actual, c):
 
 
 def _regex(actual, c):
-    return isinstance(actual, str) and re.search(str(c.get("value")), actual) is not None
+    return (
+        isinstance(actual, str) and re.search(str(c.get("value")), actual) is not None
+    )
 
 
 def _in(actual, c):
@@ -68,8 +79,14 @@ def _length_max(actual, c):
 
 
 CHECK_TYPES = {
-    "equals": _equals, "approx": _approx, "contains": _contains, "regex": _regex,
-    "in": _in, "exists": None, "length_min": _length_min, "length_max": _length_max,
+    "equals": _equals,
+    "approx": _approx,
+    "contains": _contains,
+    "regex": _regex,
+    "in": _in,
+    "exists": None,
+    "length_min": _length_min,
+    "length_max": _length_max,
 }
 
 

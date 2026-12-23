@@ -1,4 +1,5 @@
 """Local, stateless example server. No credentials or external services required."""
+
 import argparse
 import json
 import re
@@ -12,13 +13,21 @@ SPEC = Path(__file__).resolve().parents[1] / "openapi/agenthub.v1.yaml"
 
 
 def routes():
-    for path, operations in yaml.safe_load(SPEC.read_text(encoding="utf8"))["paths"].items():
+    for path, operations in yaml.safe_load(SPEC.read_text(encoding="utf8"))[
+        "paths"
+    ].items():
         for method, operation in operations.items():
             for status, response in operation["responses"].items():
                 if status.startswith("2"):
                     mime, media = next(iter(response["content"].items()))
                     pattern = re.escape(path).replace(r"\{id\}", "[^/]+")
-                    yield method.upper(), re.compile(pattern), int(status), mime, media["example"]
+                    yield (
+                        method.upper(),
+                        re.compile(pattern),
+                        int(status),
+                        mime,
+                        media["example"],
+                    )
 
 
 class Mock(BaseHTTPRequestHandler):
@@ -29,7 +38,10 @@ class Mock(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key, Last-Event-ID")
+        self.send_header(
+            "Access-Control-Allow-Headers",
+            "Authorization, Content-Type, Idempotency-Key, Last-Event-ID",
+        )
         self.send_header("Content-Type", mime)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -42,7 +54,9 @@ class Mock(BaseHTTPRequestHandler):
         for method, path, status, mime, data in self.examples:
             if method == self.command and path.fullmatch(urlsplit(self.path).path):
                 return self.send_example(status, mime, data)
-        self.send_example(404, "application/json", {"code": "not_found", "message": "No HTTP example"})
+        self.send_example(
+            404, "application/json", {"code": "not_found", "message": "No HTTP example"}
+        )
 
     do_POST = do_GET
 
