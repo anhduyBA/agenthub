@@ -1,7 +1,8 @@
 """Bảng của module Agent Registry, nằm trong schema Postgres `registry`.
 
-Version được nhận diện bằng `slug + version + digest` (plan mục 3.4). Mẫu slug và
-semver giống `agenthub_review.manifest` của Duy để hai nơi kiểm tra như nhau.
+Version được nhận diện bằng `slug + version + digest` (plan mục 3.4). Mẫu slug, semver
+và trạng thái lấy từ hợp đồng M0: `packages/contracts/manifest.v1alpha1.schema.json`
+và schema `Version` trong `openapi/agenthub.v1.yaml`.
 """
 
 import uuid
@@ -23,10 +24,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
 
-SLUG_PATTERN = r"^[a-z][a-z0-9-]{2,39}$"
-SEMVER_PATTERN = r"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$"
+SLUG_PATTERN = r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+SEMVER_PATTERN = r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$"
 DIGEST_PATTERN = r"^sha256:[0-9a-f]{64}$"
-VERSION_STATUSES = ("draft", "published", "retired")
+VERSION_STATUSES = ("pending", "approved", "rejected")
 
 
 class Agent(Base):
@@ -67,8 +68,8 @@ class AgentVersion(Base):
     # sha256 của manifest: rental và run.offer ghi lại digest này.
     digest: Mapped[str] = mapped_column(String(71), unique=True)
     manifest: Mapped[dict[str, Any]] = mapped_column(JSONB)
-    # Chỉ version "published" mới được thuê; kiểm tra ở API rental.
-    status: Mapped[str] = mapped_column(String(16), server_default="draft")
+    # Chỉ version "approved" mới được hiển thị và thuê; kiểm tra ở API.
+    status: Mapped[str] = mapped_column(String(16), server_default="pending")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

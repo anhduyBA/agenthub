@@ -3,6 +3,7 @@
 Cần các biến POSTGRES_* như container `test` trong Compose.
 """
 
+import uuid
 from pathlib import Path
 
 import pytest
@@ -71,8 +72,8 @@ def agent_version(session, developer) -> AgentVersion:
         agent_id=agent.id,
         version="1.0.0",
         digest="sha256:" + "f" * 64,
-        manifest={"slug": "fixture-agent"},
-        status="published",
+        manifest={"metadata": {"slug": "fixture-agent", "version": "1.0.0"}},
+        status="approved",
     )
     session.add(version)
     session.flush()
@@ -85,11 +86,15 @@ def rental(session, renter, agent_version) -> Rental:
         renter_user_id=renter.id,
         agent_version_id=agent_version.id,
         agent_version_digest=agent_version.digest,
+        plan_id="per_run_v1",
+        price_mode="per_successful_run",
         price_amount_minor=500,
         currency="USD",
         fee_bps=1500,
-        disclosure_snapshot={"developerCanReadTaskData": True},
-        idempotency_key="fixture-rental",
+        disclosures={"developerCanReadTaskData": True, "dataRetentionDaysOnHost": 0},
+        scopes=[],
+        idempotency_key=uuid.uuid4(),
+        request_hash="0" * 64,
     )
     session.add(rental)
     session.flush()

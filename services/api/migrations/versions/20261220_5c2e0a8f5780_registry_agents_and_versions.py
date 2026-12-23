@@ -36,7 +36,7 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.CheckConstraint(
-            "slug ~ '^[a-z][a-z0-9-]{2,39}$'", name=op.f("ck_agents_slug_format")
+            "slug ~ '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'", name=op.f("ck_agents_slug_format")
         ),
         sa.ForeignKeyConstraint(
             ["developer_user_id"],
@@ -64,7 +64,7 @@ def upgrade() -> None:
         sa.Column("digest", sa.String(length=71), nullable=False),
         sa.Column("manifest", postgresql.JSONB(astext_type=sa.Text()), nullable=False),
         sa.Column(
-            "status", sa.String(length=16), server_default="draft", nullable=False
+            "status", sa.String(length=16), server_default="pending", nullable=False
         ),
         sa.Column(
             "created_at",
@@ -77,11 +77,11 @@ def upgrade() -> None:
             name=op.f("ck_agent_versions_digest_format"),
         ),
         sa.CheckConstraint(
-            "status IN ('draft', 'published', 'retired')",
+            "status IN ('pending', 'approved', 'rejected')",
             name=op.f("ck_agent_versions_status_valid"),
         ),
         sa.CheckConstraint(
-            "version ~ '^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$'",
+            "version ~ '^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$'",
             name=op.f("ck_agent_versions_version_semver"),
         ),
         sa.ForeignKeyConstraint(

@@ -40,7 +40,7 @@ BEGIN
         SELECT 1 FROM billing.ledger_entries
         WHERE transaction_id = NEW.transaction_id
         GROUP BY currency
-        HAVING sum(amount_minor) <> 0
+        HAVING sum(CASE WHEN side = 'credit' THEN amount_minor ELSE -amount_minor END) <> 0
     ) THEN
         RAISE EXCEPTION USING
             MESSAGE = 'ledger transaction ' || NEW.transaction_id
@@ -63,11 +63,16 @@ def upgrade() -> None:
         ),
         sa.Column("kind", sa.String(length=16), nullable=False),
         sa.Column("run_id", sa.Uuid(), nullable=False),
+        sa.Column("reason", sa.String(length=32), nullable=True),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
             server_default=sa.text("now()"),
             nullable=False,
+        ),
+        sa.CheckConstraint(
+            "(kind = 'release') = (reason IS NOT NULL)",
+            name=op.f("ck_ledger_transactions_reason_only_for_release"),
         ),
         sa.CheckConstraint(
             "kind IN ('hold', 'capture', 'release')",
@@ -77,10 +82,24 @@ def upgrade() -> None:
             ["run_id"], ["run.runs.id"], name=op.f("fk_ledger_transactions_run_id_runs")
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_ledger_transactions")),
-        sa.UniqueConstraint(
-            "run_id", "kind", name=op.f("uq_ledger_transactions_run_id_kind")
-        ),
         schema="billing",
+    )
+    # Mỗi run giữ tiền một lần và chốt một lần: capture HOẶC release, không cả hai.
+    op.create_index(
+        "uq_ledger_transactions_one_hold_per_run",
+        "ledger_transactions",
+        ["run_id"],
+        unique=True,
+        schema="billing",
+        postgresql_where=sa.text("kind = 'hold'"),
+    )
+    op.create_index(
+        "uq_ledger_transactions_one_settlement_per_run",
+        "ledger_transactions",
+        ["run_id"],
+        unique=True,
+        schema="billing",
+        postgresql_where=sa.text("kind IN ('capture', 'release')"),
     )
     op.create_table(
         "ledger_entries",
@@ -88,18 +107,22 @@ def upgrade() -> None:
             "id", sa.Uuid(), server_default=sa.text("gen_random_uuid()"), nullable=False
         ),
         sa.Column("transaction_id", sa.Uuid(), nullable=False),
-        sa.Column("account", sa.String(length=32), nullable=False),
+        sa.Column("account", sa.String(length=16), nullable=False),
+        sa.Column("side", sa.String(length=6), nullable=False),
         sa.Column("amount_minor", sa.BigInteger(), nullable=False),
         sa.Column("currency", sa.String(length=3), nullable=False),
         sa.CheckConstraint(
-            "account IN ('renter_payment', 'held', 'developer_payable', 'platform_revenue')",
+            "account IN ('payer', 'reserved', 'developer', 'platform')",
             name=op.f("ck_ledger_entries_account_valid"),
         ),
         sa.CheckConstraint(
             "currency ~ '^[A-Z]{3}$'", name=op.f("ck_ledger_entries_currency_format")
         ),
         sa.CheckConstraint(
-            "amount_minor <> 0", name=op.f("ck_ledger_entries_amount_not_zero")
+            "side IN ('debit', 'credit')", name=op.f("ck_ledger_entries_side_valid")
+        ),
+        sa.CheckConstraint(
+            "amount_minor > 0", name=op.f("ck_ledger_entries_amount_positive")
         ),
         sa.ForeignKeyConstraint(
             ["transaction_id"],
@@ -145,6 +168,16 @@ def downgrade() -> None:
         schema="billing",
     )
     op.drop_table("ledger_entries", schema="billing")
+    op.drop_index(
+        "uq_ledger_transactions_one_settlement_per_run",
+        table_name="ledger_transactions",
+        schema="billing",
+    )
+    op.drop_index(
+        "uq_ledger_transactions_one_hold_per_run",
+        table_name="ledger_transactions",
+        schema="billing",
+    )
     op.drop_table("ledger_transactions", schema="billing")
     op.execute("DROP FUNCTION billing.check_transaction_balanced()")
     op.execute("DROP FUNCTION billing.reject_ledger_change()")

@@ -31,18 +31,26 @@ def upgrade() -> None:
         sa.Column("renter_user_id", sa.Uuid(), nullable=False),
         sa.Column("agent_version_id", sa.Uuid(), nullable=False),
         sa.Column("agent_version_digest", sa.String(length=71), nullable=False),
+        sa.Column("plan_id", sa.String(length=64), nullable=False),
+        sa.Column("price_mode", sa.String(length=32), nullable=False),
         sa.Column("price_amount_minor", sa.BigInteger(), nullable=False),
         sa.Column("currency", sa.String(length=3), nullable=False),
         sa.Column("fee_bps", sa.Integer(), nullable=False),
         sa.Column(
-            "disclosure_snapshot",
-            postgresql.JSONB(astext_type=sa.Text()),
-            nullable=False,
+            "disclosures", postgresql.JSONB(astext_type=sa.Text()), nullable=False
         ),
+        sa.Column("scopes", postgresql.JSONB(astext_type=sa.Text()), nullable=False),
         sa.Column(
             "status", sa.String(length=16), server_default="active", nullable=False
         ),
-        sa.Column("idempotency_key", sa.String(length=255), nullable=False),
+        sa.Column(
+            "payment_status",
+            sa.String(length=16),
+            server_default="simulated",
+            nullable=False,
+        ),
+        sa.Column("idempotency_key", sa.Uuid(), nullable=False),
+        sa.Column("request_hash", sa.String(length=64), nullable=False),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
@@ -57,13 +65,37 @@ def upgrade() -> None:
             "currency ~ '^[A-Z]{3}$'", name=op.f("ck_rentals_currency_format")
         ),
         sa.CheckConstraint(
-            "status IN ('active', 'ended')", name=op.f("ck_rentals_status_valid")
+            "jsonb_typeof(disclosures) = 'object'",
+            name=op.f("ck_rentals_disclosures_object"),
+        ),
+        sa.CheckConstraint(
+            "jsonb_typeof(scopes) = 'array'", name=op.f("ck_rentals_scopes_array")
+        ),
+        sa.CheckConstraint(
+            "payment_status IN ('simulated', 'authorized', 'declined')",
+            name=op.f("ck_rentals_payment_status_valid"),
+        ),
+        sa.CheckConstraint(
+            "plan_id ~ '^[a-z][a-z0-9_]*$'", name=op.f("ck_rentals_plan_id_format")
+        ),
+        sa.CheckConstraint(
+            "price_mode = 'per_successful_run'",
+            name=op.f("ck_rentals_price_mode_valid"),
+        ),
+        sa.CheckConstraint(
+            "request_hash ~ '^[0-9a-f]{64}$'",
+            name=op.f("ck_rentals_request_hash_format"),
+        ),
+        sa.CheckConstraint(
+            "status IN ('active', 'expired', 'revoked')",
+            name=op.f("ck_rentals_status_valid"),
         ),
         sa.CheckConstraint(
             "fee_bps BETWEEN 0 AND 10000", name=op.f("ck_rentals_fee_bps_range")
         ),
         sa.CheckConstraint(
-            "price_amount_minor > 0", name=op.f("ck_rentals_price_positive")
+            "price_amount_minor BETWEEN 1 AND 9007199254740991",
+            name=op.f("ck_rentals_price_range"),
         ),
         sa.ForeignKeyConstraint(
             ["agent_version_id"],

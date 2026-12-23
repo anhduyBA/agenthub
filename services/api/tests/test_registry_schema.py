@@ -5,11 +5,15 @@ import uuid
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from app.modules.registry.models import Agent, AgentVersion
+from app.modules.registry.models import VERSION_STATUSES, Agent, AgentVersion
 
 DIGEST_A = "sha256:" + "a" * 64
 DIGEST_B = "sha256:" + "b" * 64
-MANIFEST = {"apiVersion": "agenthub.dev/v1alpha1", "slug": "invoice-helper"}
+MANIFEST = {
+    "apiVersion": "agenthub.io/v1alpha1",
+    "kind": "Agent",
+    "metadata": {"slug": "invoice-helper", "version": "1.0.0"},
+}
 
 
 def add_agent(session, developer, slug="invoice-helper") -> Agent:
@@ -24,16 +28,30 @@ def make_version(agent, **overrides) -> AgentVersion:
     return AgentVersion(agent_id=agent.id, **(values | overrides))
 
 
-def test_version_is_saved_as_draft_with_manifest(session, developer):
+def test_version_is_saved_as_pending_with_manifest(session, developer):
     version = make_version(add_agent(session, developer))
     session.add(version)
     session.flush()
     session.refresh(version)
-    assert version.status == "draft"
+    assert version.status == "pending"
     assert version.manifest == MANIFEST
 
 
-@pytest.mark.parametrize("slug", ["ab", "Invoice", "1invoice", "invoice_helper"])
+@pytest.mark.parametrize("status", VERSION_STATUSES)
+def test_every_contract_status_is_accepted(session, developer, status):
+    session.add(make_version(add_agent(session, developer), status=status))
+    session.flush()
+
+
+@pytest.mark.parametrize("slug", ["a", "invoice-helper-2", "x9"])
+def test_contract_slug_is_accepted(session, developer, slug):
+    add_agent(session, developer, slug=slug)
+
+
+@pytest.mark.parametrize(
+    "slug",
+    ["Invoice", "1invoice", "invoice_helper", "invoice--helper", "invoice-", "-x"],
+)
 def test_invalid_slug_is_rejected(session, developer, slug):
     with pytest.raises(IntegrityError, match="ck_agents_slug_format"):
         add_agent(session, developer, slug=slug)
@@ -74,9 +92,11 @@ def test_same_digest_twice_is_rejected(session, developer):
     [
         ("version", "1.0", "ck_agent_versions_version_semver"),
         ("version", "v1.0.0", "ck_agent_versions_version_semver"),
+        ("version", "01.0.0", "ck_agent_versions_version_semver"),
+        ("version", "1.0.0-beta", "ck_agent_versions_version_semver"),
         ("digest", "sha256:abc", "ck_agent_versions_digest_format"),
         ("digest", "md5:" + "a" * 64, "ck_agent_versions_digest_format"),
-        ("status", "approved", "ck_agent_versions_status_valid"),
+        ("status", "published", "ck_agent_versions_status_valid"),
     ],
 )
 def test_invalid_version_fields_are_rejected(

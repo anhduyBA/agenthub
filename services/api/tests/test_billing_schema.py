@@ -1,4 +1,7 @@
-"""Ràng buộc DB của sổ cái billing.ledger_transactions và billing.ledger_entries."""
+"""Ràng buộc DB của sổ cái billing.ledger_transactions và billing.ledger_entries.
+
+Bút toán dùng cùng tên tài khoản và quy tắc với `app.modules.ledger` của Duy.
+"""
 
 import uuid
 
@@ -8,22 +11,28 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from app.modules.billing.models import LedgerEntry, LedgerTransaction
 
-HOLD = [("held", 500), ("renter_payment", -500)]
-CAPTURE = [("held", -500), ("developer_payable", 425), ("platform_revenue", 75)]
+HOLD = [("payer", "debit", 500), ("reserved", "credit", 500)]
+CAPTURE = [
+    ("reserved", "debit", 500),
+    ("developer", "credit", 425),
+    ("platform", "credit", 75),
+]
+RELEASE = [("reserved", "debit", 500), ("payer", "credit", 500)]
 
 
-def post(session, run, kind, entries, currency="USD") -> LedgerTransaction:
-    transaction = LedgerTransaction(run_id=run.id, kind=kind)
+def post(session, run, kind, postings, currency="USD", reason=None):
+    transaction = LedgerTransaction(run_id=run.id, kind=kind, reason=reason)
     session.add(transaction)
     session.flush()
     session.add_all(
         LedgerEntry(
             transaction_id=transaction.id,
             account=account,
+            side=side,
             amount_minor=amount,
             currency=currency,
         )
-        for account, amount in entries
+        for account, side, amount in postings
     )
     session.flush()
     return transaction
@@ -40,19 +49,26 @@ def test_hold_then_capture_balances(session, run):
     check_balance_now(session)
 
 
+def test_hold_then_release_with_reason_balances(session, run):
+    post(session, run, "hold", HOLD)
+    post(session, run, "release", RELEASE, reason="unavailable")
+    check_balance_now(session)
+
+
 def test_unbalanced_transaction_is_rejected(session, run):
-    post(session, run, "hold", [("held", 500), ("renter_payment", -400)])
+    post(session, run, "hold", [("payer", "debit", 500), ("reserved", "credit", 400)])
     with pytest.raises(IntegrityError, match="does not balance"):
         check_balance_now(session)
 
 
 def test_transaction_must_balance_per_currency(session, run):
-    transaction = post(session, run, "hold", [("held", 500)], currency="USD")
+    transaction = post(session, run, "hold", [("payer", "debit", 500)])
     session.add(
         LedgerEntry(
             transaction_id=transaction.id,
-            account="renter_payment",
-            amount_minor=-500,
+            account="reserved",
+            side="credit",
+            amount_minor=500,
             currency="EUR",
         )
     )
@@ -80,10 +96,38 @@ def test_ledger_is_append_only(session, run, statement):
         session.execute(text(statement))
 
 
-def test_same_kind_twice_for_run_is_rejected(session, run):
+def test_second_hold_for_run_is_rejected(session, run):
     post(session, run, "hold", HOLD)
-    with pytest.raises(IntegrityError, match="uq_ledger_transactions_run_id_kind"):
+    with pytest.raises(IntegrityError, match="uq_ledger_transactions_one_hold_per_run"):
         post(session, run, "hold", HOLD)
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        (("capture", CAPTURE, None), ("release", RELEASE, "failed")),
+        (("release", RELEASE, "failed"), ("capture", CAPTURE, None)),
+        (("capture", CAPTURE, None), ("capture", CAPTURE, None)),
+    ],
+)
+def test_run_is_settled_only_once(session, run, first, second):
+    post(session, run, "hold", HOLD)
+    kind, postings, reason = first
+    post(session, run, kind, postings, reason=reason)
+    kind, postings, reason = second
+    with pytest.raises(
+        IntegrityError, match="uq_ledger_transactions_one_settlement_per_run"
+    ):
+        post(session, run, kind, postings, reason=reason)
+
+
+@pytest.mark.parametrize(("kind", "reason"), [("release", None), ("capture", "failed")])
+def test_reason_only_on_release(session, run, kind, reason):
+    session.add(LedgerTransaction(run_id=run.id, kind=kind, reason=reason))
+    with pytest.raises(
+        IntegrityError, match="ck_ledger_transactions_reason_only_for_release"
+    ):
+        session.flush()
 
 
 def test_transaction_needs_existing_run(session):
@@ -102,13 +146,16 @@ def test_unknown_kind_is_rejected(session, run):
     ("field", "value", "constraint"),
     [
         ("account", "wallet", "ck_ledger_entries_account_valid"),
-        ("amount_minor", 0, "ck_ledger_entries_amount_not_zero"),
+        ("side", "plus", "ck_ledger_entries_side_valid"),
+        ("amount_minor", 0, "ck_ledger_entries_amount_positive"),
+        ("amount_minor", -500, "ck_ledger_entries_amount_positive"),
         ("currency", "usd", "ck_ledger_entries_currency_format"),
     ],
 )
 def test_invalid_entry_fields_are_rejected(session, run, field, value, constraint):
     transaction = post(session, run, "hold", [])
-    values = {"account": "held", "amount_minor": 500, "currency": "USD"}
-    session.add(LedgerEntry(transaction_id=transaction.id, **(values | {field: value})))
+    values = {"account": "reserved", "side": "credit", "amount_minor": 500}
+    values = values | {"currency": "USD", field: value}
+    session.add(LedgerEntry(transaction_id=transaction.id, **values))
     with pytest.raises(IntegrityError, match=constraint):
         session.flush()
