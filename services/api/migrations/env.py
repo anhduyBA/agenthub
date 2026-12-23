@@ -19,7 +19,8 @@ from app.modules.run import models as _run  # noqa: F401
 config = context.config
 
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # Không tắt logger đã có (ví dụ log audit của ledger) khi chạy migration trong app/test.
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata
 
