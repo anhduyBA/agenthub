@@ -288,3 +288,11 @@ def test_approved_version_can_be_rented(client, auth, submit):
 
     assert rental.status_code == 201
     assert rental.json()["digest"] == DIGEST
+
+
+def test_catalog_rejects_bad_ids_and_hides_missing_agents(client):
+    bad = client.get("/v1/agents/not-a-uuid")
+    missing = client.get(f"/v1/agents/{uuid4()}")
+
+    assert (bad.status_code, bad.json()["code"]) == (422, "invalid_request")
+    assert (missing.status_code, missing.json()["code"]) == (404, "not_found")

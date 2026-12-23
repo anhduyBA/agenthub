@@ -69,7 +69,6 @@ class ReviewRoute(APIRoute):
 
 
 router = APIRouter(prefix="/v1/admin/versions", route_class=ReviewRoute)
-catalog_stub = APIRouter(prefix="/v1/agents", route_class=ReviewRoute)
 Store = Annotated[SqlReviewStore, Depends(get_store)]
 Admin = Annotated[Principal, Depends(admin)]
 
@@ -88,16 +87,3 @@ def review_version(
     key: Annotated[UUID, Header(alias="Idempotency-Key")],
 ) -> Review:
     return store.decide(actor.user_id, id, key, body)
-
-
-@catalog_stub.get("")
-def list_agents(store: Store):
-    return list(store.catalog().values())
-
-
-@catalog_stub.get("/{id}")
-def get_agent(id: UUID, store: Store):
-    listing = store.catalog().get(id)
-    if listing is None:
-        raise ReviewError(404, "not_found", "No approved listing")
-    return listing
