@@ -40,7 +40,9 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    with get_engine().connect() as connection:
+    # Test truyền engine của DB test qua config.attributes; app dùng engine thật.
+    engine = config.attributes.get("engine") or get_engine()
+    with engine.connect() as connection:
         context.configure(
             connection=connection,
             target_metadata=target_metadata,

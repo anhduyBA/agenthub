@@ -1,6 +1,8 @@
 """Fixture dùng chung cho test của API, chạy trên PostgreSQL thật.
 
-Cần các biến POSTGRES_* như container `test` trong Compose.
+Cần các biến POSTGRES_* như container `test` trong Compose. Test dùng DB riêng
+`<POSTGRES_DB>_test`, tự tạo nếu chưa có, nên không đụng dữ liệu dev (ví dụ tài
+khoản demo đã seed).
 """
 
 import uuid
@@ -9,9 +11,11 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import URL
 from sqlalchemy.orm import Session
 
-from app.db import get_engine
+from app.db import database_url
 from app.modules.identity.models import User
 from app.modules.registry.models import Agent, AgentVersion
 from app.modules.rental.models import Rental
@@ -25,10 +29,31 @@ def alembic_config() -> Config:
     return Config(str(ALEMBIC_INI))
 
 
+def ensure_test_database() -> URL:
+    url = database_url()
+    test_url = url.set(database=f"{url.database}_test")
+    admin = create_engine(url, isolation_level="AUTOCOMMIT")
+    try:
+        with admin.connect() as connection:
+            exists = connection.scalar(
+                text("SELECT 1 FROM pg_database WHERE datname = :name"),
+                {"name": test_url.database},
+            )
+            if not exists:
+                name = connection.dialect.identifier_preparer.quote(test_url.database)
+                connection.execute(text(f"CREATE DATABASE {name}"))
+    finally:
+        admin.dispose()
+    return test_url
+
+
 @pytest.fixture(scope="session")
 def engine(alembic_config):
+    engine = create_engine(ensure_test_database(), pool_pre_ping=True)
+    alembic_config.attributes["engine"] = engine
     command.upgrade(alembic_config, "head")
-    return get_engine()
+    yield engine
+    engine.dispose()
 
 
 @pytest.fixture
