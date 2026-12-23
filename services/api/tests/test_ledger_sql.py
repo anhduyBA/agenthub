@@ -58,7 +58,9 @@ def book(session):
                 )
         if session.get(Rental, terms.rental_id) is None:
             agent = Agent(
-                developer_user_id=terms.developer_user_id, slug=f"a{uuid4().hex}"
+                developer_user_id=terms.developer_user_id,
+                slug=f"a{uuid4().hex}",
+                idempotency_key=uuid4(),
             )
             session.add(agent)
             session.flush()
@@ -68,6 +70,7 @@ def book(session):
                 digest=f"sha256:{uuid4().hex}{uuid4().hex}",
                 manifest={},
                 status="approved",
+                idempotency_key=uuid4(),
             )
             session.add(version)
             session.flush()

@@ -66,7 +66,11 @@ def users(session) -> dict[str, User]:
 @pytest.fixture
 def versions(session, users) -> dict[str, AgentVersion]:
     """Một agent của dev: hai version đã duyệt, một chờ duyệt, một bị từ chối."""
-    agent = Agent(developer_user_id=users["dev"].id, slug="invoice-reader")
+    agent = Agent(
+        developer_user_id=users["dev"].id,
+        slug="invoice-reader",
+        idempotency_key=uuid4(),
+    )
     session.add(agent)
     session.flush()
     base, digest = load_manifest(EXAMPLE)
@@ -91,6 +95,7 @@ def versions(session, users) -> dict[str, AgentVersion]:
             digest=digest,
             manifest=manifest,
             status=status,
+            idempotency_key=uuid4(),
         )
         for name, (manifest, digest, status) in rows.items()
     }
@@ -158,29 +163,22 @@ def test_rental_consents_to_connector_scopes(client, session, users, versions):
     assert response.json()["scopes"] == ["drive.readonly"]
 
 
-def test_terms_do_not_follow_later_changes(
+def test_terms_do_not_follow_later_fee_changes(
     client, session, users, versions, monkeypatch
 ):
     headers = bearer(session, users["alice"])
     version = versions["approved"]
     first = rent(client, headers, version).json()
 
-    # Đổi phí sàn và giá sau khi đã thuê: rental cũ giữ nguyên, rental mới theo giá mới.
+    # Sàn đổi phí sau khi đã thuê: rental cũ giữ phí cũ, rental mới theo phí mới.
+    # Giá thì không đổi được trên version cũ: version bất biến (test_registry_schema).
     monkeypatch.setenv("AGENTHUB_FEE_BPS", "2000")
-    manifest = deepcopy(version.manifest)
-    manifest["spec"]["pricingPlans"][0]["amountMinor"] = 900
-    session.execute(
-        update(AgentVersion)
-        .where(AgentVersion.id == version.id)
-        .values(manifest=manifest)
-    )
-    session.expire_all()
 
     again = client.get(f"{URL}/{first['rental_id']}", headers=headers).json()
     newer = rent(client, headers, version).json()
 
     assert again == first
-    assert (newer["price"]["amountMinor"], newer["fee_bps"]) == (900, 2000)
+    assert (first["fee_bps"], newer["fee_bps"]) == (1500, 2000)
 
 
 def test_same_key_and_body_returns_the_original_rental(
@@ -387,15 +385,28 @@ def test_inactive_rental_cannot_start_runs(session, users, rented, status):
     assert (caught.value.status, caught.value.code) == (409, "conflict")
 
 
-def test_withdrawn_version_cannot_start_runs(session, users, versions, rented):
-    session.execute(
-        update(AgentVersion)
-        .where(AgentVersion.id == versions["approved"].id)
-        .values(status="rejected")
+def test_rental_on_unapproved_version_cannot_start_runs(session, users, versions):
+    # API không bao giờ tạo rental như vậy; ghi thẳng vào DB để thử nhánh phòng thủ.
+    pending = versions["pending"]
+    rental = Rental(
+        renter_user_id=users["alice"].id,
+        agent_version_id=pending.id,
+        agent_version_digest=pending.digest,
+        plan_id="per_run_v1",
+        price_mode="per_successful_run",
+        price_amount_minor=500,
+        currency="USD",
+        fee_bps=1500,
+        disclosures={},
+        scopes=[],
+        idempotency_key=uuid4(),
+        request_hash="0" * 64,
     )
+    session.add(rental)
+    session.flush()
 
     with pytest.raises(ReviewError) as caught:
-        rental_for_run(session, rented, users["alice"].id)
+        rental_for_run(session, rental.id, users["alice"].id)
 
     assert (caught.value.status, caught.value.code) == (409, "conflict")
 

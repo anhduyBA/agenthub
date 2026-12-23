@@ -90,7 +90,11 @@ def renter(session) -> User:
 
 @pytest.fixture
 def agent_version(session, developer) -> AgentVersion:
-    agent = Agent(developer_user_id=developer.id, slug="fixture-agent")
+    agent = Agent(
+        developer_user_id=developer.id,
+        slug="fixture-agent",
+        idempotency_key=uuid.uuid4(),
+    )
     session.add(agent)
     session.flush()
     version = AgentVersion(
@@ -99,6 +103,7 @@ def agent_version(session, developer) -> AgentVersion:
         digest="sha256:" + "f" * 64,
         manifest={"metadata": {"slug": "fixture-agent", "version": "1.0.0"}},
         status="approved",
+        idempotency_key=uuid.uuid4(),
     )
     session.add(version)
     session.flush()

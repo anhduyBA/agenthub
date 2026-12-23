@@ -28,12 +28,15 @@ SLUG_PATTERN = r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
 SEMVER_PATTERN = r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$"
 DIGEST_PATTERN = r"^sha256:[0-9a-f]{64}$"
 VERSION_STATUSES = ("pending", "approved", "rejected")
+DECISIONS = ("approved", "rejected")
 
 
 class Agent(Base):
     __tablename__ = "agents"
     __table_args__ = (
         CheckConstraint(f"slug ~ '{SLUG_PATTERN}'", name="slug_format"),
+        # POST /v1/agents: gửi lại cùng key thì trả agent cũ (body chỉ có slug).
+        UniqueConstraint("developer_user_id", "idempotency_key"),
         {"schema": "registry"},
     )
 
@@ -45,6 +48,7 @@ class Agent(Base):
         ForeignKey("identity.users.id"), index=True
     )
     slug: Mapped[str] = mapped_column(String(40), unique=True)
+    idempotency_key: Mapped[uuid.UUID] = mapped_column(Uuid)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -57,6 +61,8 @@ class AgentVersion(Base):
         CheckConstraint(f"version ~ '{SEMVER_PATTERN}'", name="version_semver"),
         CheckConstraint(f"digest ~ '{DIGEST_PATTERN}'", name="digest_format"),
         CheckConstraint(f"status IN {VERSION_STATUSES}", name="status_valid"),
+        # POST /v1/agents/{id}/versions: gửi lại cùng key thì so digest của manifest.
+        UniqueConstraint("agent_id", "idempotency_key"),
         {"schema": "registry"},
     )
 
@@ -70,6 +76,39 @@ class AgentVersion(Base):
     manifest: Mapped[dict[str, Any]] = mapped_column(JSONB)
     # Chỉ version "approved" mới được hiển thị và thuê; kiểm tra ở API.
     status: Mapped[str] = mapped_column(String(16), server_default="pending")
+    idempotency_key: Mapped[uuid.UUID] = mapped_column(Uuid)
+    # Thứ tự nộp: catalog hiện version được duyệt nộp sau cùng.
     created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class VersionReview(Base):
+    """Audit duyệt: mỗi version một dòng, ghi cùng transaction với lần đổi trạng thái.
+
+    Trigger trong migration: bảng chỉ ghi thêm, và agent_versions chỉ rời `pending`
+    khi đã có dòng duyệt cùng quyết định.
+    """
+
+    __tablename__ = "version_reviews"
+    __table_args__ = (
+        CheckConstraint(f"decision IN {DECISIONS}", name="decision_valid"),
+        # Lý do 1..500 ký tự và không chỉ có khoảng trắng (ReviewRequest của OpenAPI).
+        CheckConstraint(r"reason ~ '\S'", name="reason_not_blank"),
+        {"schema": "registry"},
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    version_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("registry.agent_versions.id"), unique=True
+    )
+    decision: Mapped[str] = mapped_column(String(16))
+    reason: Mapped[str] = mapped_column(String(500))
+    reviewer_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("identity.users.id"))
+    # Gửi lại cùng key và cùng nội dung thì trả lại dòng duyệt này.
+    idempotency_key: Mapped[uuid.UUID] = mapped_column(Uuid)
+    reviewed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
