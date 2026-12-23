@@ -20,6 +20,7 @@ from services.api.app.modules.ledger import (
     RentalSnapshot,
     on_run_state,
 )
+from services.api.app.modules.ledger.routes import get_ledger
 from services.api.app.modules.ledger.routes import router as ledger_router
 from services.api.app.modules.review.routes import Principal, current_principal
 
@@ -47,6 +48,7 @@ def application(settings):
     app.state.ledger = Ledger(MemoryRepository())
     # authenticate() below verifies the only renter token in this loopback fixture.
     app.dependency_overrides[current_principal] = lambda: renter
+    app.dependency_overrides[get_ledger] = lambda: app.state.ledger
     app.include_router(ledger_router)
 
     @app.exception_handler(HTTPException)

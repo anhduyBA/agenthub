@@ -6,22 +6,31 @@ from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 
 from agenthub_review import load_manifest, validate_manifest
 from app.db import get_db
 from app.main import app
 from app.modules.identity.models import User
 from app.modules.identity.tokens import issue_token
-from app.modules.ledger import Ledger, MemoryRepository, RentalSnapshot
+from app.modules.billing.repository import SqlRepository
+from app.modules.ledger import (
+    Ledger,
+    MemoryRepository,
+    RentalSnapshot,
+    on_run_state,
+)
 from app.modules.registry.models import Agent, AgentVersion
 from app.modules.rental import routes as rental_routes
 from app.modules.rental.access import rental_for_run
 from app.modules.rental.models import Rental
 from app.modules.review.store import ReviewError
+from app.modules.run.models import Run
 from scripts.e2e.scenario1 import SPEC, validator
 
 RENTAL = validator(SPEC.as_uri() + "#/components/schemas/Rental")
+ENTRY = validator(SPEC.as_uri() + "#/components/schemas/LedgerEntry")
+EARNINGS = validator(SPEC.as_uri() + "#/components/schemas/Earnings")
 EXAMPLE = Path(__file__).resolve().parents[3] / "docs/manifest.example.yaml"
 URL = "/v1/rentals"
 
@@ -389,3 +398,43 @@ def test_withdrawn_version_cannot_start_runs(session, users, versions, rented):
         rental_for_run(session, rented, users["alice"].id)
 
     assert (caught.value.status, caught.value.code) == (409, "conflict")
+
+
+# --- Cả luồng trên Postgres: thuê -> run -> hold/capture -> API sổ cái ---
+
+
+def test_ledger_api_reads_postgres(client, session, users, versions, rented):
+    runnable = rental_for_run(session, rented, users["alice"].id)
+    run = Run(rental_id=rented, idempotency_key=str(uuid4()))
+    session.add(run)
+    session.flush()
+    ledger = Ledger(SqlRepository(session))
+    on_run_state(ledger, run.id, "created", runnable.terms)
+    on_run_state(ledger, run.id, "succeeded")
+    url = f"/v1/ledger?run_id={run.id}"
+
+    own = client.get(url, headers=bearer(session, users["alice"]))
+    admin = client.get(url, headers=bearer(session, users["admin"]))
+    foreign = client.get(url, headers=bearer(session, users["bob"]))
+    missing = client.get(
+        f"/v1/ledger?run_id={uuid4()}", headers=bearer(session, users["bob"])
+    )
+    earnings = client.get("/v1/earnings", headers=bearer(session, users["dev"]))
+
+    assert own.status_code == admin.status_code == 200
+    assert admin.json() == own.json()
+    for entry in own.json():
+        ENTRY.validate(entry)
+    assert [e["kind"] for e in own.json()] == ["hold", "capture"]
+    assert own.json()[1]["postings"] == [
+        {"account": "reserved", "side": "debit", "amount_minor": 500},
+        {"account": "developer", "side": "credit", "amount_minor": 425},
+        {"account": "platform", "side": "credit", "amount_minor": 75},
+    ]
+    assert foreign.status_code == missing.status_code == 404
+    assert foreign.json() == missing.json()
+    assert earnings.status_code == 200
+    EARNINGS.validate(earnings.json()[0])
+    assert earnings.json()[0]["developer_share_minor"] == 425
+    # Trigger cân bằng chạy lúc commit; test không commit nên ép chạy ngay.
+    session.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))

@@ -14,6 +14,7 @@ from app.modules.identity.models import LoginSession, User
 from app.modules.identity.passwords import hash_password
 from app.modules.identity.tokens import issue_token
 from app.modules.ledger import Ledger, MemoryRepository, RentalSnapshot
+from app.modules.ledger.routes import get_ledger
 from scripts.e2e.scenario1 import SPEC, validator
 
 SESSION = validator(SPEC.as_uri() + "#/components/schemas/Session")
@@ -179,8 +180,7 @@ def test_me_rejects_dead_credentials(client, session, users, case):
 
 @pytest.fixture
 def journal(users):
-    """Run của alice đã capture, tiền về dev. Ledger vẫn là bộ nhớ của Duy."""
-    previous = app.state.ledger
+    """Run của alice đã capture, tiền về dev. Ledger bộ nhớ: test này chỉ kiểm quyền."""
     ledger = Ledger(MemoryRepository())
     run_id = uuid4()
     terms = RentalSnapshot(
@@ -188,9 +188,9 @@ def journal(users):
     )
     ledger.hold(run_id, terms)
     ledger.capture(run_id)
-    app.state.ledger = ledger
+    app.dependency_overrides[get_ledger] = lambda: ledger
     yield f"/v1/ledger?run_id={run_id}"
-    app.state.ledger = previous
+    app.dependency_overrides.pop(get_ledger, None)
 
 
 def test_user_cannot_read_another_users_ledger(client, session, users, journal):

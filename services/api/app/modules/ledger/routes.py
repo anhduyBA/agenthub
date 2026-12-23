@@ -5,11 +5,14 @@ from dataclasses import dataclass
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
+from sqlalchemy.orm import Session
 
+from ...db import get_db
+from ..billing.repository import SqlRepository
 from ..review.routes import Principal, current_principal
 from ..review.store import ReviewError
 from .domain import Earnings, Operation, Posting
@@ -50,8 +53,9 @@ class LedgerRoute(APIRoute):
         return route
 
 
-def get_ledger(request: Request) -> Ledger:
-    return request.app.state.ledger
+def get_ledger(db: Annotated[Session, Depends(get_db)]) -> Ledger:
+    """Postgres-backed. Tests swap in a memory ledger via dependency_overrides."""
+    return Ledger(SqlRepository(db))
 
 
 router = APIRouter(prefix="/v1", route_class=LedgerRoute)

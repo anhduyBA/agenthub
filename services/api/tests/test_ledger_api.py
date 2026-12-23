@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from scripts.e2e.scenario1 import API, ENTRY, SPEC, validator
 from services.api.app.main import app
 from services.api.app.modules.ledger import Ledger, MemoryRepository, RentalSnapshot
+from services.api.app.modules.ledger.routes import get_ledger
 from services.api.app.modules.review.routes import Principal, current_principal
 
 EARNINGS = validator(SPEC.as_uri() + "#/components/schemas/Earnings")
@@ -20,7 +21,6 @@ def example(path):
 @pytest.fixture
 def setup():
     ledger = Ledger(MemoryRepository())
-    previous = app.state.ledger
     row = example("/v1/ledger")[0]
     run_id = UUID(row["run_id"])
     snapshot = RentalSnapshot(
@@ -28,12 +28,12 @@ def setup():
     )
     ledger.hold(run_id, snapshot)
     ledger.capture(run_id)
-    app.state.ledger = ledger
+    app.dependency_overrides[get_ledger] = lambda: ledger
     try:
         with TestClient(app) as client:
             yield client, snapshot, f"/v1/ledger?run_id={run_id}"
     finally:
-        app.state.ledger = previous
+        app.dependency_overrides.pop(get_ledger, None)
 
 
 def login(monkeypatch, user_id, role):

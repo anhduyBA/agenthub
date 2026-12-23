@@ -25,5 +25,6 @@ db.commit()                                              # run và bút toán c�
   `LedgerConflict` nếu khác loại.
 - Cột `line` giữ thứ tự dòng, để đọc lại bút toán đúng như lúc ghi.
 
-Chưa làm: API `/v1/ledger` và `/v1/earnings` vẫn đọc `MemoryRepository` của
-`app.state.ledger`; chuyển sang SQL cần thống nhất với Duy.
+API `/v1/ledger` và `/v1/earnings` đọc Postgres qua `get_ledger` trong
+`ledger/routes.py`. Test muốn dùng sổ cái trong bộ nhớ thì ghi đè:
+`app.dependency_overrides[get_ledger] = lambda: Ledger(MemoryRepository())`.

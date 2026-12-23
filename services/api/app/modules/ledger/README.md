@@ -1,6 +1,8 @@
 # Sổ cái kép giả lập
 
-Dùng chung `app.state.ledger` trong một tiến trình. Dữ liệu mất khi khởi động lại.
+API dùng `Ledger(SqlRepository(db))` trên bảng `billing.*` (xem
+`billing/README.md`), mỗi request một session. `MemoryRepository` chỉ còn cho test và
+`scripts/e2e`, ghi đè qua `app.dependency_overrides[get_ledger]`.
 Mỗi bút toán có tổng ghi nợ bằng tổng ghi có. Chỉ dùng số nguyên theo đơn vị
 nhỏ nhất của từng đồng tiền. Không có tiền thật, nạp tiền hay phí nhà cung cấp.
 
@@ -19,8 +21,9 @@ nhỏ nhất của từng đồng tiền. Không có tiền thật, nạp tiền
 ## Tâm · Run API
 
 Sau khi kiểm tra chuyển trạng thái theo Run v1, gọi
-`on_run_state(app.state.ledger, run_id, state, snapshot)`. Chỉ cần truyền snapshot
-khi `created`. Dùng UUID của run do máy chủ cấp.
+`on_run_state(Ledger(SqlRepository(db)), run_id, state, snapshot)` rồi commit cùng
+trạng thái run. Chỉ cần truyền snapshot khi `created` (lấy từ
+`rental.access.rental_for_run`). Dùng UUID của run do máy chủ cấp.
 
 - `created` → `hold(run_id, snapshot)` chuyển từ `payer` sang `reserved`.
   `offered`, `accepted` và `running` không ghi thêm.
@@ -37,7 +40,6 @@ khi `created`. Dùng UUID của run do máy chủ cấp.
 
 ## Cần chốt
 
-Nhánh DB của Tân tại `45254ac` chưa có bảng rental và ledger. Khi có bảng,
-triển khai `LedgerRepository` với một hold và tối đa một capture **hoặc** release
-cho mỗi run. Ghi snapshot, các dòng và trạng thái run trong cùng giao dịch
-hoặc dùng outbox bền vững. Cần thống nhất tên bảng, khóa ngoại và nơi lưu log admin.
+Đã có `SqlRepository` (`billing/repository.py`): một hold và tối đa một capture
+**hoặc** release cho mỗi run, ghi cùng transaction với trạng thái run. Còn lại: nơi
+lưu log admin đọc sổ cái (hiện chỉ ghi qua logger `agenthub.audit.ledger`).
