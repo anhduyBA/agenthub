@@ -2,7 +2,7 @@
 
 from copy import deepcopy
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,9 +13,12 @@ from app.db import get_db
 from app.main import app
 from app.modules.identity.models import User
 from app.modules.identity.tokens import issue_token
+from app.modules.ledger import Ledger, MemoryRepository, RentalSnapshot
 from app.modules.registry.models import Agent, AgentVersion
 from app.modules.rental import routes as rental_routes
+from app.modules.rental.access import rental_for_run
 from app.modules.rental.models import Rental
+from app.modules.review.store import ReviewError
 from scripts.e2e.scenario1 import SPEC, validator
 
 RENTAL = validator(SPEC.as_uri() + "#/components/schemas/Rental")
@@ -321,3 +324,68 @@ def test_only_the_renter_reads_a_rental(client, session, users, versions):
         assert foreign.status_code == 404
         assert foreign.json() == missing.json()
     assert client.get(url).status_code == 401
+
+
+# --- Kiểm tra rental cho Run API (rental_for_run) ---
+
+
+@pytest.fixture
+def rented(client, session, users, versions) -> UUID:
+    response = rent(client, bearer(session, users["alice"]), versions["approved"])
+    return UUID(response.json()["rental_id"])
+
+
+def test_renter_gets_terms_ready_for_the_ledger(session, users, versions, rented):
+    runnable = rental_for_run(session, rented, users["alice"].id)
+
+    version = versions["approved"]
+    assert runnable.terms == RentalSnapshot(
+        rental_id=rented,
+        renter_user_id=users["alice"].id,
+        developer_user_id=users["dev"].id,
+        currency="USD",
+        amount_minor=500,
+        fee_bps=1500,
+    )
+    assert runnable.digest == version.digest
+    assert runnable.input_schema == version.manifest["spec"]["inputSchema"]
+    # Điều khoản đưa thẳng vào ledger của Duy được: giữ 500, capture chia 75 + 425.
+    ledger = Ledger(MemoryRepository())
+    run_id = uuid4()
+    ledger.hold(run_id, runnable.terms)
+    ledger.capture(run_id)
+    [earnings] = ledger.earnings(users["dev"].id)
+    assert (earnings.platform_fee_minor, earnings.developer_share_minor) == (75, 425)
+
+
+def test_someone_elses_rental_looks_missing(session, users, rented):
+    errors = []
+    for rental_id, user in [(rented, users["bob"]), (uuid4(), users["alice"])]:
+        with pytest.raises(ReviewError) as caught:
+            rental_for_run(session, rental_id, user.id)
+        errors.append((caught.value.status, caught.value.code, caught.value.message))
+
+    assert errors[0] == errors[1] == (404, "not_found", "Rental not found")
+
+
+@pytest.mark.parametrize("status", ["expired", "revoked"])
+def test_inactive_rental_cannot_start_runs(session, users, rented, status):
+    session.execute(update(Rental).where(Rental.id == rented).values(status=status))
+
+    with pytest.raises(ReviewError) as caught:
+        rental_for_run(session, rented, users["alice"].id)
+
+    assert (caught.value.status, caught.value.code) == (409, "conflict")
+
+
+def test_withdrawn_version_cannot_start_runs(session, users, versions, rented):
+    session.execute(
+        update(AgentVersion)
+        .where(AgentVersion.id == versions["approved"].id)
+        .values(status="rejected")
+    )
+
+    with pytest.raises(ReviewError) as caught:
+        rental_for_run(session, rented, users["alice"].id)
+
+    assert (caught.value.status, caught.value.code) == (409, "conflict")

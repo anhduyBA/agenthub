@@ -21,6 +21,7 @@ class ApprovedVersion:
     disclosures: dict[str, Any]
     # Scope của mọi connector; người thuê đồng ý toàn bộ khi chấp nhận disclosure.
     scopes: list[str]
+    input_schema: dict[str, Any]
 
 
 def approved_version(db: Session, version_id: uuid.UUID) -> ApprovedVersion | None:
@@ -41,4 +42,5 @@ def approved_version(db: Session, version_id: uuid.UUID) -> ApprovedVersion | No
         pricing_plans=spec["pricingPlans"],
         disclosures=spec["disclosures"],
         scopes=[scope for c in spec["connectors"] for scope in c["scopes"]],
+        input_schema=spec["inputSchema"],
     )

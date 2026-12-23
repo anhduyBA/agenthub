@@ -17,3 +17,24 @@ Quy tắc:
   trả `409 idempotency_conflict`. Key tính riêng cho từng người thuê.
 
 Rental đọc version qua `registry.versions.approved_version`, không import model của Registry.
+
+## Dùng cho Run API
+
+Gọi `rental.access.rental_for_run(db, rental_id, renter_user_id)` trước khi giữ tiền:
+
+```python
+runnable = rental_for_run(db, body.rental_id, actor.user_id)
+# 1. kiểm tra body.input theo runnable.input_schema (inputSchema của version đã chốt)
+# 2. ledger.hold(run_id, runnable.terms)   # RentalSnapshot: giá và fee_bps lúc thuê
+# 3. run.offer mang runnable.digest
+```
+
+Hàm ném `ReviewError`, route class của Run API đổi thành `{code, message}`:
+
+| Trường hợp | Lỗi |
+|---|---|
+| Rental không có hoặc của người khác | `404 not_found` (giống nhau, không lộ rental tồn tại) |
+| Rental `expired` hoặc `revoked` | `409 conflict` |
+| Version không còn được duyệt | `409 conflict` |
+
+Chưa có quota: hợp đồng v1 chưa định nghĩa.
