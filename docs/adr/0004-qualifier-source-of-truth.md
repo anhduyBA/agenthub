@@ -21,7 +21,7 @@ với hợp đồng M0 mà Tâm, Tân và web đã code theo. Theo cả hai thì
 | BR-4 | Chỉ thu tiền khi output đạt `outputSchema` của đúng digest đã thuê |
 | BR-18 | Heartbeat 15 giây, mất 3 nhịp thì offline, host có 10 giây để accept |
 | BR-19 | Mỗi máy một task cùng lúc (`MAX_PARALLEL_TASKS`), thêm giới hạn trong manifest |
-| BR-21 | Huỷ trước accept không mất tiền. Huỷ sau accept thu 50%, ghim vào rental lúc thuê |
+| BR-21 | Huỷ trước accept không mất tiền. Huỷ sau accept thu `CANCEL_CHARGE_PERCENT`, ghim vào rental lúc thuê. Duy chốt 0% ngày 24/12, tài liệu 2 đang ghi 50% |
 | BR-28 | Chỉ người thuê đọc được run. Người khác, kể cả admin, nhận 404 hoặc 403 |
 | BR-42 | Giữ tiền xong mới giao việc, cùng một transaction |
 | BR-44 | Mã ghép dùng một lần, sống 10 phút, tối đa 5 mã còn hạn |
@@ -34,13 +34,14 @@ với hợp đồng M0 mà Tâm, Tân và web đã code theo. Theo cả hai thì
 | 5, 6, 7 | Adapter `local_http`, input ghi ra file | `local_process`: JSON qua stdin, một object JSON ở stdout |
 | 4, 5 | Tra khoá idempotency trước khi ghi | Unique index `(renter_user_id, idempotency_key)`. Request song song cùng khoá ra đúng một run |
 | 4, 5 | Release không ghi ledger, bắt buộc mã PSP | Có bút toán hold, capture, release. Chưa có PSP |
-| 8 · SCR-11 | "charged only when a result passes the checks" | Trái với BR-21. Màn thuê phải báo mức thu khi huỷ sau accept |
+| 8 · SCR-11 | "charged only when a result passes the checks" | Đúng khi phí huỷ là 0. Nếu đặt khác 0, màn thuê phải báo mức thu |
 | 1, 4, 7 | `developerCanAccessData` có thể false | Luôn true và người thuê phải đồng ý |
 
-## Cần nhóm và mentor chốt
+## Phí huỷ
 
-Phí huỷ 50% là lựa chọn nghiệp vụ, không phải ràng buộc kỹ thuật. Đặt `CANCEL_CHARGE_PERCENT=0`
-nếu muốn bản demo luôn hoàn đủ. Rental đã tạo giữ mức cũ.
+Đã chốt: huỷ luôn miễn phí (24/12/2026). BR-21 và Vision Document cần sửa từ 50% về 0%. Muốn thu lại
+thì đặt `CANCEL_CHARGE_PERCENT`, chỉ áp dụng cho rental tạo sau đó.
+Điểm yếu cần xét lại trước khi thu tiền thật: người thuê huỷ sát lúc xong thì developer mất chi phí model.
 
 ## Hệ quả
 

@@ -14,7 +14,7 @@ qua adapter của Tâm. Nhánh này gộp M0, sổ cái, module của Tân, adap
 
 ## 2. Đã kiểm và chưa kiểm
 
-Bộ test trong container như Jenkins chạy: **397 passed, 5 skipped** (4 kịch bản chờ tích hợp, 1 test chỉ cho macOS).
+Bộ test trong container như Jenkins chạy: **398 passed, 5 skipped** (4 kịch bản chờ tích hợp, 1 test chỉ cho macOS).
 
 | Hành vi | Bằng chứng | Trạng thái |
 |---|---|---|
@@ -76,7 +76,7 @@ Làm apps/web theo openapi/agenthub.v1.yaml và docs/demo-script.md.
 API không bật CORS: cho trình duyệt gọi /v1 cùng origin qua rewrites của Next.js.
 SSE cần header Authorization nên dùng fetch đọc stream, không dùng EventSource. Nối lại bằng Last-Event-ID.
 POST /v1/runs trả 202 cả khi máy offline, hãy đọc trường state. Giữ nguyên Idempotency-Key khi gửi lại.
-Trước nút thuê phải hiện: developer đọc được dữ liệu, giá, và mức thu khi huỷ sau lúc máy nhận việc (cancel_charge_percent).
+Trước nút thuê phải hiện: developer đọc được dữ liệu, giá, và `refund_policy` của agent. Phí huỷ hiện là 0, đọc từ `cancel_charge_percent`, đừng ghi cứng.
 ```
 
 ### Duy
@@ -86,6 +86,5 @@ Hồ sơ và việc còn thiếu: [docs/submission](submission/README.md).
 
 ## 4. Cần chốt
 
-1. Giữ phí huỷ 50% (BR-21) hay đặt 0 cho bản demo. Nếu giữ thì sửa câu ở SCR-11.
-2. Ai cấp VM, tên miền và trong ngày nào. Đây là điểm chặn của bản demo xuyên mạng.
-3. Thứ tự merge: nhánh này chứa cả nhánh của Tân và Tâm, nên merge nó thay cho từng nhánh lẻ.
+1. Ai cấp VM, tên miền và trong ngày nào. Đây là điểm chặn của bản demo xuyên mạng.
+2. Thứ tự merge: nhánh này chứa cả nhánh của Tân và Tâm, nên merge nó thay cho từng nhánh lẻ.

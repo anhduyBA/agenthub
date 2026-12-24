@@ -18,7 +18,6 @@ Email nộp: `aiagent_contest@cyberport.hk`, tiêu đề `<Mã hồ sơ> - AI Ag
 
 - Slide 3: họ tên đầy đủ theo thẻ sinh viên và tên trường.
 - Slide 5, 6, 10: bỏ câu "in development" khi web và Host CLI chạy được, cập nhật kết quả staging.
-- Slide 7: phí huỷ 50% nếu nhóm đổi quy tắc.
 - Slide 10: số đo ngày 24/12 trên một laptop. Bộ 24 kiểm tra chỉ gồm một số trường, không phải độ chính xác toàn bộ.
 - Slide 13 và `SOURCES.md`: từng người xác nhận phần dùng AI viết code và việc không dùng mã có từ trước.
 

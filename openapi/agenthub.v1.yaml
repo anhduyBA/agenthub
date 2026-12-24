@@ -276,7 +276,7 @@ paths:
                 version: 0.1.0
                 display_name: Invoice Reader
                 online: true
-                refund_policy: You pay for validated results, and part of the price if you cancel after the host accepts. Contact support to dispute a charge.
+                refund_policy: You pay only for validated results. Cancelling is free. Contact support to dispute a charge.
         default:
           $ref: '#/components/responses/Error'
   /v1/agents/{id}/versions:
@@ -661,7 +661,7 @@ paths:
                 version: 0.1.0
                 display_name: Invoice Reader
                 online: true
-                refund_policy: You pay for validated results, and part of the price if you cancel after the host accepts. Contact support to dispute a charge.
+                refund_policy: You pay only for validated results. Cancelling is free. Contact support to dispute a charge.
         '404':
           $ref: '#/components/responses/Error'
         default:
@@ -883,7 +883,7 @@ paths:
                 rental_id: 243b13d2-80bd-40ae-bd27-000000000004
                 status: active
                 fee_bps: 1500
-                cancel_charge_percent: 50
+                cancel_charge_percent: 0
                 payment_status: simulated
         default:
           $ref: '#/components/responses/Error'
@@ -915,7 +915,7 @@ paths:
                 rental_id: 243b13d2-80bd-40ae-bd27-000000000004
                 status: active
                 fee_bps: 1500
-                cancel_charge_percent: 50
+                cancel_charge_percent: 0
                 payment_status: simulated
         default:
           $ref: '#/components/responses/Error'

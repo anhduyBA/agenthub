@@ -8,7 +8,7 @@ x-api-environment: &api-environment
   POSTGRES_DB: ${POSTGRES_DB:-agenthub}
   REDIS_URL: redis://redis:6379/0
   AGENTHUB_FEE_BPS: ${AGENTHUB_FEE_BPS:-1500}
-  CANCEL_CHARGE_PERCENT: ${CANCEL_CHARGE_PERCENT:-50}
+  CANCEL_CHARGE_PERCENT: ${CANCEL_CHARGE_PERCENT:-0}
 
 services:
   # Nâng schema DB ứng dụng trước khi API nhận traffic. Lỗi thì API không khởi động.

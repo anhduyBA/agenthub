@@ -474,7 +474,7 @@ def test_lost_result_ack_can_be_fetched_after_reconnect(world):
 # --- Huỷ, idempotency, quyền đọc ----------------------------------------------
 
 
-def test_cancel_is_free_before_accept_and_half_price_after(world):
+def test_cancel_is_free_before_and_after_accept(world):
     with world.device() as device:
         first = world.start()["run_id"]
         device.offer()
@@ -485,22 +485,43 @@ def test_cancel_is_free_before_accept_and_half_price_after(world):
         device.refused("run.accept", "cancelled")
         assert world.books(first) == RELEASED
 
-        second = world.start()["run_id"]
-        device.offer()
-        device.ok("run.accept")
-        device.ok("run.started")
-        for _ in range(2):  # Huỷ lại không thu thêm.
-            view = world.call("alice", "POST", f"runs/{second}/cancel", {}).json()
-            RUN.validate(view)
-            assert (view["state"], view["payment_status"]) == ("cancelled", "captured")
-        assert device.recv()["type"] == "run.cancel"
-        device.refused("run.result", "cancelled", output=OUTPUT)
-        device.ok("run.cancelled")
-    kinds, net = world.books(second)
+        second = cancel_running(world, device, "released")
+    assert world.books(second) == RELEASED
+    assert world.call("dev", "GET", "earnings").json() == []
+
+
+def cancel_running(world, device, payment):
+    run_id = world.start()["run_id"]
+    device.offer()
+    device.ok("run.accept")
+    device.ok("run.started")
+    for _ in range(2):  # Huỷ lại không đổi kết quả.
+        view = world.call("alice", "POST", f"runs/{run_id}/cancel", {}).json()
+        RUN.validate(view)
+        assert (view["state"], view["payment_status"]) == ("cancelled", payment)
+    assert device.recv()["type"] == "run.cancel"
+    device.refused("run.result", "cancelled", output=OUTPUT)
+    device.ok("run.cancelled")
+    return run_id
+
+
+def test_configured_cancel_charge_is_pinned_when_renting(relay_engine, server):
+    server.kill()
+    server.extra = {"CANCEL_CHARGE_PERCENT": "50"}
+    try:
+        server.start()
+        world = World(relay_engine, server)
+        listed = world.call("alice", "GET", "agents").json()
+        assert "costs 50% of the price" in listed[0]["refund_policy"]
+    finally:
+        server.kill()
+        server.extra = {}
+        server.start()
+    with world.device() as device:  # Server đã về 0%, rental cũ giữ 50%.
+        run_id = cancel_running(world, device, "captured")
+    kinds, net = world.books(run_id)
     assert kinds == ["hold", "capture"]
     assert net == {"payer": -250, "developer": 212, "platform": 38}
-    earned = world.call("dev", "GET", "earnings").json()[0]
-    assert (earned["gross_minor"], earned["developer_share_minor"]) == (250, 212)
 
 
 def test_cancel_racing_the_result_settles_once(world):
@@ -526,7 +547,8 @@ def test_cancel_racing_the_result_settles_once(world):
                 assert (status, run["state"]) == (409, "succeeded")
                 assert device.recv()["type"] == "run.ack"
             kinds, net = world.books(run_id)
-            assert kinds == ["hold", "capture"] and "reserved" not in net
+            settled = "release" if status == 202 else "capture"
+            assert kinds == ["hold", settled] and "reserved" not in net
             device.send_session("host.heartbeat")
 
 

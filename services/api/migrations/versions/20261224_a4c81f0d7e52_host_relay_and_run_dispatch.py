@@ -120,7 +120,7 @@ def upgrade() -> None:
     op.add_column(
         "rentals",
         sa.Column(
-            "cancel_charge_percent", sa.Integer(), server_default="50", nullable=False
+            "cancel_charge_percent", sa.Integer(), server_default="0", nullable=False
         ),
         schema="rental",
     )

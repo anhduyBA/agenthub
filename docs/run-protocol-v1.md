@@ -26,7 +26,7 @@ timestamps and UUIDs. New permission, pricing or wire semantics require a new ve
   On validated success capture once. For all other terminal states release once,
   except cancellation after the host accepted, which captures
   round_half_up(amountMinor × cancel_charge_percent / 100) and returns the rest to
-  the payer in the same entry (BR-21, default 50, pinned on the rental). If that
+  the payer in the same entry (BR-21, default 0, pinned on the rental). If that
   rounds to zero, release instead. The fee
   applies to the captured amount only.
   Use one transaction or a durable idempotent outbox keyed by run_id. Gross is

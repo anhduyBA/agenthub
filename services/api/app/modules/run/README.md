@@ -16,7 +16,7 @@ Tạo run, giao việc, lease, huỷ, hết hạn và SSE.
 | Quá hạn | `timed_out` | Nhả đủ |
 | Rớt mạng hoặc API khởi động lại sau accept | `interrupted` | Nhả đủ |
 | Huỷ trước accept | `cancelled` | Nhả đủ |
-| Huỷ sau accept | `cancelled` | Thu theo `cancel_charge_percent` của rental |
+| Huỷ sau accept | `cancelled` | Nhả đủ. Nếu rental có `cancel_charge_percent` khác 0 thì thu theo mức đó |
 
 `POST /v1/runs` trả 202 cả khi không có máy, lúc đó `state` là `unavailable`. Web đọc `state`,
 không dựa vào mã HTTP. SSE nối lại bằng `Last-Event-ID` và tự đóng khi run kết thúc.

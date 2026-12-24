@@ -7,6 +7,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ...settings import REFUND_POLICY
+
 
 class Decision(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -55,10 +57,7 @@ class Version:
             disclosures=deepcopy(spec["disclosures"]),
             scopes=[s for connector in spec["connectors"] for s in connector["scopes"]],
             online=self.online,
-            refund_policy=(
-                "You pay for validated results, and part of the price if you cancel"
-                " after the host accepts. Contact support to dispute a charge."
-            ),
+            refund_policy=REFUND_POLICY,
         )
 
 

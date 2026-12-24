@@ -23,7 +23,7 @@ the build, UTC time and run_id for each take. Never film pairing codes or keys.
    Show outbound WSS hello, heartbeat and the listing changing to online. Until the
    Host CLI lands use `python -m scripts.e2e.demo_host pair` and `serve`.
 4. As renter, show author, version, price per success, zero declared retention days,
-   refund terms, the 50% charge for cancelling after the host accepts, and
+   refund terms, free cancellation, and
    **Developer can read task data**. Explain that model providers
    may see the text. Accept disclosure, rent and verify snapshot, fee and scopes.
 5. Paste the text below. Submit once with a fresh Idempotency-Key. Note the

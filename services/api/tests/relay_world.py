@@ -47,6 +47,7 @@ TIMING = {
 class Server:
     def __init__(self, database: str):
         self.database = database
+        self.extra = {}
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             self.port = sock.getsockname()[1]
@@ -56,7 +57,7 @@ class Server:
         self.process = subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(self.port)],
             cwd=API_DIR,
-            env={**os.environ, **TIMING, "POSTGRES_DB": self.database},
+            env={**os.environ, **TIMING, **self.extra, "POSTGRES_DB": self.database},
         )
         until = time.monotonic() + 30
         while True:

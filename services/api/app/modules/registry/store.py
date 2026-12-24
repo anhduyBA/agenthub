@@ -15,18 +15,14 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from ...settings import REFUND_POLICY
 from ..host.presence import online_digests
 from ..identity.directory import display_names
 from ..review.store import Decision, Review, ReviewError
 from .models import Agent, AgentVersion, VersionReview
 
+
 # Cùng câu với review.store.Version.listing() của Duy.
-REFUND_POLICY = (
-    "You pay for validated results, and part of the price if you cancel after the"
-    " host accepts. Contact support to dispute a charge."
-)
-
-
 class SqlReviewStore:
     def __init__(self, db: Session):
         self._db = db

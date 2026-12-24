@@ -21,8 +21,17 @@ MAX_PARALLEL_TASKS = _int("MAX_PARALLEL_TASKS", 1)
 PAIRING_CODE_MINUTES = _int("PAIRING_CODE_MINUTES", 10)
 PAIRING_CODE_MAX_ACTIVE = _int("PAIRING_CODE_MAX_ACTIVE", 5)
 HOST_HELLO_TIMEOUT_SECONDS = _int("HOST_HELLO_TIMEOUT_SECONDS", 10)
-# BR-21
-CANCEL_CHARGE_PERCENT = _int("CANCEL_CHARGE_PERCENT", 50, minimum=0, maximum=100)
+# BR-21. Nhóm chốt 24/12/2026: huỷ luôn miễn phí. Rental ghim mức lúc thuê.
+CANCEL_CHARGE_PERCENT = _int("CANCEL_CHARGE_PERCENT", 0, minimum=0, maximum=100)
+REFUND_POLICY = (
+    "You pay only for validated results. "
+    + (
+        f"Cancelling after the host accepts costs {CANCEL_CHARGE_PERCENT}% of the price. "
+        if CANCEL_CHARGE_PERCENT
+        else "Cancelling is free. "
+    )
+    + "Contact support to dispute a charge."
+)
 
 PRESENCE_TTL_SECONDS = HEARTBEAT_SECONDS * MISSED_HEARTBEATS
 MAX_FRAME_BYTES = 256 * 1024
