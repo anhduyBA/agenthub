@@ -20,7 +20,7 @@ CONTRACTS = next(
 
 if not {"date-time", "uri", "uuid"} <= FormatChecker.checkers.keys():
     # Thiếu bộ kiểm thì output sai schema vẫn bị thu tiền, nên không cho API khởi động.
-    raise RuntimeError("Install jsonschema[format]")
+    raise RuntimeError("Install jsonschema[format-nongpl]")
 
 
 def _load(name: str) -> dict[str, Any]:

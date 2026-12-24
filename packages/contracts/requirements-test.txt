@@ -1,4 +1,4 @@
-jsonschema[format]>=4.23,<5
+jsonschema[format-nongpl]>=4.23,<5
 PyYAML>=6,<7
 openapi-spec-validator>=0.7,<1
 pytest>=8,<10
