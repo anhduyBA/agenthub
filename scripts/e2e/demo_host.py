@@ -41,6 +41,19 @@ def check_url(base_url: str) -> str:
     return base_url.rstrip("/")
 
 
+def save(path: Path, state: dict) -> None:
+    """Thay file nguyên khối, quyền 600 ngay từ lúc tạo vì trong đó có device token.
+
+    Windows dùng quyền của thư mục chứa file.
+    """
+    temporary = path.with_suffix(".tmp")
+    temporary.unlink(missing_ok=True)
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with open(descriptor, "w", encoding="utf8") as file:
+        json.dump(state, file)
+    os.replace(temporary, path)
+
+
 def pair(base_url: str, code: str, name: str, state: Path) -> None:
     response = httpx.post(
         base_url + "/v1/hosts/pair",
@@ -49,10 +62,7 @@ def pair(base_url: str, code: str, name: str, state: Path) -> None:
         timeout=15,
     )
     response.raise_for_status()
-    # Quyền 600 trước khi ghi token (Windows dùng quyền của thư mục người dùng).
-    descriptor = os.open(state, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with open(descriptor, "w", encoding="utf8") as file:
-        json.dump({**response.json(), "seen_runs": []}, file)
+    save(state, {**response.json(), "seen_runs": []})
     print(f"host_id={response.json()['host_id']} paired")
 
 
@@ -64,6 +74,7 @@ class DemoHost:
         self.timeout = manifest["spec"]["execution"]["timeoutSeconds"]
         self.stop = Event()
         self.lock = Lock()
+        self.launching = Lock()  # Huỷ và mở tiến trình không được chen nhau.
         self.session_seq = 0
         self.run = None  # Run đang giữ: offer, seq, ACK đã nhận, tiến trình.
 
@@ -99,9 +110,7 @@ class DemoHost:
     def remember(self, run_id: str) -> None:
         """Ghi xuống đĩa trước khi mở tiến trình: khởi động lại cũng không chạy trùng."""
         self.state["seen_runs"].append(run_id)
-        temporary = self.state_path.with_suffix(".tmp")
-        temporary.write_text(json.dumps(self.state), encoding="utf8")
-        os.replace(temporary, self.state_path)
+        save(self.state_path, self.state)
 
     def execute(self, run: dict) -> None:
         offer = run["offer"]
@@ -116,19 +125,22 @@ class DemoHost:
             left = (deadline - datetime.now(UTC)).total_seconds()
             environment = {k: os.environ[k] for k in MODEL_VARIABLES if k in os.environ}
             environment["AGENTHUB_DEADLINE_AT"] = offer["deadline_at"]
-            handle = LocalProcessAdapter().start(
-                LocalRunRequest(
-                    run_id=run_id,
-                    command=[sys.executable, str(EXAMPLES / "local_process.py"), AGENT],
-                    agent_dir=EXAMPLES,
-                    input=offer["input"],
-                    timeout_seconds=max(0.1, min(self.timeout, left)),
-                    environment=environment,
-                )
+            request = LocalRunRequest(
+                run_id=run_id,
+                command=[sys.executable, str(EXAMPLES / "local_process.py"), AGENT],
+                agent_dir=EXAMPLES,
+                input=offer["input"],
+                timeout_seconds=max(0.1, min(self.timeout, left)),
+                environment=environment,
             )
-            run["handle"] = handle
-            if run["cancelled"]:
-                handle.cancel()
+            with self.launching:
+                if run["cancelled"]:
+                    self.send("run.cancelled", run)
+                    return
+                if left <= 0:
+                    self.send("run.failed", run, code="timed_out")
+                    return
+                run["handle"] = handle = LocalProcessAdapter().start(request)
             result = handle.wait()
             print(f"run_id={run_id} adapter={result.status} code={result.error_code}")
             if result.status == "succeeded":
@@ -160,7 +172,8 @@ class DemoHost:
     def on_cancel(self, run_id: str) -> None:
         run = self.run
         if run is not None and run["offer"]["run_id"] == run_id:
-            run["cancelled"] = True
+            with self.launching:
+                run["cancelled"] = True
             if "handle" in run:
                 run["handle"].cancel()
 

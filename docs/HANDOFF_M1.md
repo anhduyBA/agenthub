@@ -14,6 +14,8 @@ qua adapter của Tâm. Nhánh này gộp M0, sổ cái, module của Tân, adap
 
 ## 2. Đã kiểm và chưa kiểm
 
+Bộ test trong container như Jenkins chạy: **397 passed, 5 skipped** (4 kịch bản chờ tích hợp, 1 test chỉ cho macOS).
+
 | Hành vi | Bằng chứng | Trạng thái |
 |---|---|---|
 | Ghép máy, thu hồi, heartbeat, mất 3 nhịp thì offline, kết nối mới thay kết nối cũ | `test_relay.py` | PASS |
@@ -21,6 +23,7 @@ qua adapter của Tâm. Nhánh này gộp M0, sổ cái, module của Tân, adap
 | Huỷ trước và sau accept, huỷ đua với result, chỉ chốt tiền một lần | `test_relay.py` | PASS |
 | Request song song cùng khoá ra một run, người khác không đọc được run | `test_relay.py` | PASS |
 | API bị kill rồi khởi động lại, run dở kết thúc và nhả tiền | `test_relay.py` | PASS |
+| Thu hồi máy đã commit thì result tới sau không được trả tiền | `test_relay.py` | PASS |
 | Trọn luồng và kịch bản 1 qua HTTP, qua TLS bằng Caddy | `full_flow.py`, chạy trên một máy | PASS |
 | Nâng, hạ, nâng lại schema khi DB đã có dữ liệu từ bản mới nhất của Tân | Chạy tay | PASS |
 | Staging công khai, developer và người thuê ở hai mạng khác nhau | Cần VM và tên miền | CHƯA |

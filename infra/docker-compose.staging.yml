@@ -1,6 +1,11 @@
 # Staging công khai: thêm Caddy làm TLS cho https:// và wss://.
 # docker compose --env-file .env -f infra/docker-compose.yml -f infra/docker-compose.staging.yml up -d --build --wait
 services:
+  api:
+    # Bên ngoài chỉ vào được qua Caddy, không có đường http:// tới API.
+    ports: !override
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+
   caddy:
     image: caddy:2.10-alpine
     restart: unless-stopped

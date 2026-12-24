@@ -72,6 +72,7 @@ paths:
     post:
       operationId: createPairingCode
       summary: Developer gets a single-use pairing code, shown only once
+      description: Secrets are stored hashed, so a retry with the same key issues a new code instead of replaying.
       requestBody:
         required: true
         content:
@@ -109,6 +110,7 @@ paths:
     post:
       operationId: pairHost
       summary: Exchange a single-use developer pairing code for a device token
+      description: The token is never replayed. A retry after success returns 409; request a new pairing code.
       security: []
       requestBody:
         required: true
@@ -274,7 +276,7 @@ paths:
                 version: 0.1.0
                 display_name: Invoice Reader
                 online: true
-                refund_policy: Only validated successes are charged. Contact support to dispute a charge.
+                refund_policy: You pay for validated results, and part of the price if you cancel after the host accepts. Contact support to dispute a charge.
         default:
           $ref: '#/components/responses/Error'
   /v1/agents/{id}/versions:
@@ -659,7 +661,7 @@ paths:
                 version: 0.1.0
                 display_name: Invoice Reader
                 online: true
-                refund_policy: Only validated successes are charged. Contact support to dispute a charge.
+                refund_policy: You pay for validated results, and part of the price if you cancel after the host accepts. Contact support to dispute a charge.
         '404':
           $ref: '#/components/responses/Error'
         default:

@@ -6,3 +6,5 @@ psycopg[binary]>=3.3,<4
 argon2-cffi>=25.1,<26
 redis>=7.1,<8
 websockets>=15,<17
+# [format]: thiếu gói này thì date-time, uri trong outputSchema bị bỏ qua âm thầm.
+jsonschema[format]>=4.23,<5

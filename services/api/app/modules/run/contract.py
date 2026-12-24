@@ -18,6 +18,10 @@ CONTRACTS = next(
     if (path := parent / "packages/contracts").is_dir()
 )
 
+if not {"date-time", "uri", "uuid"} <= FormatChecker.checkers.keys():
+    # Thiếu bộ kiểm thì output sai schema vẫn bị thu tiền, nên không cho API khởi động.
+    raise RuntimeError("Install jsonschema[format]")
+
 
 def _load(name: str) -> dict[str, Any]:
     return json.loads((CONTRACTS / name).read_text(encoding="utf8"))

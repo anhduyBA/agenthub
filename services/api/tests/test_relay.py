@@ -1,8 +1,9 @@
 """Relay chạy thật: uvicorn, PostgreSQL, Redis và WebSocket, không giả lập gì ở server.
 
-Dùng DB riêng `<POSTGRES_DB>_relay` vì các test này commit thật và sổ cái chỉ ghi thêm.
+Mỗi lần chạy tạo một DB riêng rồi xoá, vì các test này commit thật và sổ cái chỉ ghi thêm.
 """
 
+import asyncio
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -19,6 +20,8 @@ from websockets.exceptions import InvalidStatus
 
 from app.db import database_url
 from app.modules.host.models import Host, PairingCode
+from app.modules.host.relay import Relay
+from app.modules.host.session import Closed, HostSession
 from app.modules.rental.models import Rental
 
 from relay_world import API_DIR, INPUT, RUN, Server, World
@@ -40,18 +43,21 @@ RELEASED = (["hold", "release"], {})
 @pytest.fixture(scope="module")
 def relay_engine():
     url = database_url()
-    name = f"{url.database}_relay"
+    name = f"{url.database}_relay_{uuid4().hex[:12]}"
     admin = create_engine(url, isolation_level="AUTOCOMMIT")
     with admin.connect() as connection:
-        connection.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
         connection.execute(text(f'CREATE DATABASE "{name}"'))
-    admin.dispose()
     engine = create_engine(url.set(database=name))
-    config = Config(str(API_DIR / "alembic.ini"))
-    config.attributes["engine"] = engine
-    command.upgrade(config, "head")
-    yield engine
-    engine.dispose()
+    try:
+        config = Config(str(API_DIR / "alembic.ini"))
+        config.attributes["engine"] = engine
+        command.upgrade(config, "head")
+        yield engine
+    finally:
+        engine.dispose()
+        with admin.connect() as connection:
+            connection.execute(text(f'DROP DATABASE "{name}" WITH (FORCE)'))
+        admin.dispose()
 
 
 @pytest.fixture(scope="module")
@@ -184,6 +190,21 @@ def test_bad_frames_do_not_kill_the_session(world):
         device.offer()
         device.ok("run.accept")
         assert world.run(run["run_id"])["state"] == "accepted"
+
+
+def test_buffered_frames_cannot_outlive_the_heartbeat_deadline():
+    class BufferedSocket:
+        async def receive(self):
+            return {"type": "websocket.receive", "text": "not json"}
+
+    async def receive(seconds):
+        session = HostSession(BufferedSocket(), uuid4(), Relay())
+        return await session._receive(asyncio.get_running_loop().time() + seconds)
+
+    assert asyncio.run(receive(5)) == "not json"
+    with pytest.raises(Closed) as closed:
+        asyncio.run(receive(0))
+    assert closed.value.code == 4408
 
 
 def test_oversized_frame_closes_the_session(world):
@@ -395,6 +416,23 @@ def test_revoking_closes_the_session_and_ends_the_run(world):
         world.wait(run_id, "interrupted")
         assert world.call("dev", "POST", path, {}).status_code == 200
     assert world.call("dev", "GET", "hosts").json() == []
+
+
+def test_result_after_revocation_is_never_paid(world, relay_engine):
+    """Thu hồi đã commit nhưng phiên chưa kịp đóng: kết quả tới lúc này phải bị chặn."""
+    with world.device() as device:
+        run_id = world.start()["run_id"]
+        device.offer()
+        device.ok("run.accept")
+        device.ok("run.started")
+        with relay_engine.begin() as db:
+            db.execute(
+                text("UPDATE host.hosts SET revoked_at = now() WHERE id = :id"),
+                {"id": world.host_id},
+            )
+        device.refused("run.result", "device_revoked", output=OUTPUT)
+    world.wait(run_id, "interrupted")
+    assert world.books(run_id) == RELEASED
 
 
 def test_replayed_and_forged_frames(world):

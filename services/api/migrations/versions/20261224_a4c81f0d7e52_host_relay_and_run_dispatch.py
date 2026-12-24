@@ -212,6 +212,13 @@ def upgrade() -> None:
     op.drop_constraint(
         op.f("uq_runs_rental_id_idempotency_key"), "runs", schema="run", type_="unique"
     )
+    # Trước đây khoá chỉ duy nhất trong một rental. Run cũ bị trùng khoá theo người thuê
+    # thì đổi khoá thành id của chính nó; bản cũ chưa có API nào trả lại run theo khoá.
+    op.execute(
+        "UPDATE run.runs r SET idempotency_key = r.id::text WHERE EXISTS ("
+        " SELECT 1 FROM run.runs o WHERE o.renter_user_id = r.renter_user_id"
+        " AND o.idempotency_key = r.idempotency_key AND o.id < r.id)"
+    )
     op.create_unique_constraint(
         op.f("uq_runs_renter_user_id_idempotency_key"),
         "runs",

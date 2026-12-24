@@ -22,7 +22,8 @@ from .models import Agent, AgentVersion, VersionReview
 
 # Cùng câu với review.store.Version.listing() của Duy.
 REFUND_POLICY = (
-    "Only validated successes are charged. Contact support to dispute a charge."
+    "You pay for validated results, and part of the price if you cancel after the"
+    " host accepts. Contact support to dispute a charge."
 )
 
 

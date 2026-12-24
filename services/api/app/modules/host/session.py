@@ -65,6 +65,8 @@ class HostSession:
 
     async def _receive(self, until: float) -> str:
         """Một khung text; quá hạn, bị ngắt hoặc sai kiểu thì ném Closed."""
+        if self.connection.loop.time() >= until:
+            raise Closed(OFFLINE)  # Khung khác dồn sẵn không được kéo dài phiên.
         receiving = asyncio.ensure_future(self.ws.receive())
         kicked = self.connection.kicked
         try:

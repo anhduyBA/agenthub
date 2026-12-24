@@ -191,7 +191,8 @@ def _assign(
 ) -> Connection | None:
     """Chọn máy còn chỗ (BR-19) và chuyển run sang offered, hoặc unavailable."""
     busy = False
-    for connection in relay.serving(rental.digest):
+    # Thứ tự cố định để hai request không khoá chéo các host của nhau.
+    for connection in sorted(relay.serving(rental.digest), key=lambda c: c.host_id):
         if not lock_live_host(db, connection.host_id):
             continue
         active = db.scalars(
@@ -273,6 +274,8 @@ def handle_host_frame(
         return None  # Không ACK một ACK.
     run_id, event_id = UUID(message["run_id"]), UUID(message["event_id"])
 
+    # Khoá host trước run, cùng thứ tự với _assign, để thu hồi đã commit là chặn được ngay.
+    live = lock_live_host(db, host_id)
     run = _lock(db, run_id)
     if run is None or run.host_id != host_id:
         return frame(
@@ -290,6 +293,8 @@ def handle_host_frame(
         db.commit()
         return reply
 
+    if not live:
+        return refuse("device_revoked", "Device was revoked")
     if message["type"] not in HOST_FRAMES:
         return refuse("invalid_frame", "Hosts cannot send this frame")
     if UUID(message["lease_id"]) != run.lease_id:

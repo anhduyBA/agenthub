@@ -32,7 +32,11 @@ def current_principal(
     account = find_account(db, credentials.credentials) if credentials else None
     if account is None:
         raise ReviewError(401, "unauthorized", "Account session required")
-    return Principal(account.id, account.role)
+    principal = Principal(account.id, account.role)
+    # Trả kết nối DB về pool trước khi chờ luồng cho endpoint: nếu giữ, nhiều request
+    # cùng lúc có thể chiếm hết pool trong khi mọi luồng đều đang chờ pool.
+    db.commit()
+    return principal
 
 
 def admin(actor: Annotated[Principal, Depends(current_principal)]) -> Principal:

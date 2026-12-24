@@ -29,6 +29,28 @@ def terms():
     return RentalSnapshot(uuid4(), uuid4(), uuid4(), "USD", 500, 1500)
 
 
+@pytest.mark.parametrize(
+    "amount,percent,kind,gross,fee",
+    [
+        (500, 50, "capture", 250, 38),
+        (1, 25, "release", 0, 0),
+        (1, 50, "capture", 1, 0),
+        (500, 0, "release", 0, 0),
+    ],
+)
+def test_cancellation_charge_rounds_half_up_without_a_minimum(
+    ledger, terms, amount, percent, kind, gross, fee
+):
+    run = uuid4()
+    ledger.hold(run, replace(terms, amount_minor=amount))
+    for _ in range(2):
+        entry = on_run_state(ledger, run, "cancelled", cancel_charge_percent=percent)
+        assert entry.kind == kind
+    assert ledger.balance("payer", "USD", terms.renter_user_id) == -gross
+    assert ledger.balance("platform", "USD") == fee
+    assert ledger.balance("reserved", "USD") == 0
+
+
 def test_config_frozen_at_rental(monkeypatch, ledger, terms):
     monkeypatch.delenv("AGENTHUB_FEE_BPS", raising=False)
     assert configured_fee_bps() == 1500

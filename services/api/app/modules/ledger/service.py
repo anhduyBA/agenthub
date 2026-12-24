@@ -32,12 +32,16 @@ class Ledger:
         return journal[0].rental
 
     def capture(self, run_id: UUID, percent: int = 100) -> Entry:
-        """Thu `percent`% giá đã giữ và trả phần còn lại cho người thuê (BR-21)."""
+        """Thu `percent`% giá đã giữ và trả phần còn lại cho người thuê (BR-21).
+
+        Khoản thu làm tròn về 0 thì nhả hết, không thu tối thiểu.
+        """
         if type(percent) is not int or not 1 <= percent <= 100:
             raise ValueError("percent must be an integer in 1..100")
         rental = self._held_terms(run_id)
-        # Làm tròn half-up một lần; tối thiểu 1 để không sinh bút toán thu bằng 0.
-        gross = max(1, (rental.amount_minor * percent + 50) // 100)
+        gross = (rental.amount_minor * percent + 50) // 100
+        if gross == 0:
+            return self.release(run_id, "cancelled")
         # Protocol v1: round the platform fee half up once. Developer gets the rest.
         fee = (gross * rental.fee_bps + 5_000) // 10_000
         postings = [Posting("reserved", "debit", rental.amount_minor)]

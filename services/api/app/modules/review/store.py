@@ -55,7 +55,10 @@ class Version:
             disclosures=deepcopy(spec["disclosures"]),
             scopes=[s for connector in spec["connectors"] for s in connector["scopes"]],
             online=self.online,
-            refund_policy="Only validated successes are charged. Contact support to dispute a charge.",
+            refund_policy=(
+                "You pay for validated results, and part of the price if you cancel"
+                " after the host accepts. Contact support to dispute a charge."
+            ),
         )
 
 

@@ -18,14 +18,16 @@ timestamps and UUIDs. New permission, pricing or wire semantics require a new ve
 * Every HTTP POST requires a caller-generated UUID Idempotency-Key. Scope by
   principal (pre-auth identity for login/pair), method and path. Replays of the
   same body return the original outcome. Different body → 409 idempotency_conflict.
-  Never resurrect revoked credentials. The control plane assigns run_id, lease_id
+  Login and pairing are exceptions: secrets are stored hashed, so a retry issues a
+  new one or returns 409. Never resurrect revoked credentials. The control plane assigns run_id, lease_id
   and a separate stable dispatch idempotency_key. Never trust IDs supplied by an agent.
 * Validate rental owner, active status, approved version, quota and input before
   reserving funds. Simulate a hold with balanced debit/credit entries on creation.
   On validated success capture once. For all other terminal states release once,
   except cancellation after the host accepted, which captures
   round_half_up(amountMinor × cancel_charge_percent / 100) and returns the rest to
-  the payer in the same entry (BR-21, default 50, pinned on the rental). The fee
+  the payer in the same entry (BR-21, default 50, pinned on the rental). If that
+  rounds to zero, release instead. The fee
   applies to the captured amount only.
   Use one transaction or a durable idempotent outbox keyed by run_id. Gross is
   amountMinor. Fee = round_half_up(gross × fee_bps / 10000), default 1500 bps.

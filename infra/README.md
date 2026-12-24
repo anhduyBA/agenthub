@@ -26,7 +26,7 @@ API phải chạy đúng một worker vì relay giữ các kết nối WSS trong
 Máy developer chỉ được nối tới máy chủ ở xa qua `https`/`wss`. Trên VM có IP công khai:
 
 1. Trỏ bản ghi A của tên miền về VM, mở cổng 80 và 443.
-2. Trong `.env` đặt `AGENTHUB_DOMAIN=<ten-mien>` và `API_BIND_HOST=127.0.0.1`.
+2. Trong `.env` đặt `AGENTHUB_DOMAIN=<ten-mien>`. File staging tự giới hạn cổng 8000 trong `127.0.0.1`.
 3. Chạy lệnh dưới. Caddy tự xin và gia hạn chứng chỉ.
 
 ```bash
@@ -45,7 +45,7 @@ docker compose --env-file .env -f infra/docker-compose.yml build test
 docker compose --env-file .env -f infra/docker-compose.yml run --rm test
 ```
 
-Container test chạy Ruff và toàn bộ pytest của repo, gồm relay thật trên PostgreSQL và Redis. Test relay dùng DB riêng `<POSTGRES_DB>_relay`, không đụng dữ liệu của ứng dụng. Nếu PostgreSQL volume cũ chưa có extension vector, chạy một lần:
+Container test chạy Ruff và toàn bộ pytest của repo, gồm relay thật trên PostgreSQL và Redis. Test relay tự tạo một DB tạm rồi xoá, không đụng dữ liệu của ứng dụng. Nếu PostgreSQL volume cũ chưa có extension vector, chạy một lần:
 
 ```bash
 docker compose --env-file .env -f infra/docker-compose.yml exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/init-vector.sql'
