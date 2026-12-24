@@ -36,6 +36,26 @@ curl https://<ten-mien>/health
 
 Sau đó chạy [luồng đầy đủ](../scripts/e2e/README.md) với `--remote-host`, máy developer ở mạng khác. Bước này đã thử giữa hai mạng Docker tách biệt với CA nội bộ của Caddy, chưa thử trên VM công khai. Jenkins cũng deploy kèm Caddy khi credential `agenthub-env` có `AGENTHUB_DOMAIN`.
 
+## Sao lưu và khôi phục
+
+`backup.sh` sao lưu PostgreSQL. Redis chỉ giữ trạng thái online nên không cần sao lưu, MinIO chưa được ứng dụng dùng tới.
+
+```bash
+infra/backup.sh backup  /srv/agenthub-backup           # giữ 14 bản mới nhất, đổi bằng KEEP
+infra/backup.sh verify  /srv/agenthub-backup/<file>    # khôi phục thử vào DB tạm rồi xoá
+infra/backup.sh restore /srv/agenthub-backup/<file>    # thay DB đang chạy
+```
+
+`verify` và `restore` đều kiểm sổ cái cân trước khi nhận bản sao lưu. `restore` nạp xong mới dừng API, và giữ DB cũ với tên `<db>_before_<giờ>`. Giao dịch sau thời điểm sao lưu chỉ còn trong DB cũ đó.
+
+Trên staging, chạy hằng ngày bằng cron của tài khoản có quyền Docker, và chép file sang một máy khác vì cùng ổ đĩa thì mất VM là mất cả hai:
+
+```cron
+0 3 * * * cd /srv/agenthub && ENV_FILE=/srv/agenthub/.env infra/backup.sh backup /srv/agenthub-backup
+```
+
+Khi chạy kèm Caddy, đặt thêm `COMPOSE_FILE=infra/docker-compose.yml:infra/docker-compose.staging.yml`.
+
 ## Chạy test trong container
 
 Test chạy trên cùng mạng Compose:

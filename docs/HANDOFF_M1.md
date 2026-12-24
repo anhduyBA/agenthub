@@ -30,6 +30,7 @@ Bộ test trong container như Jenkins chạy: **397 passed, 5 skipped** (4 kị
 | Model thật trong luồng trên | Qwen2.5 3B qua Ollama, một hoá đơn mẫu | PASS |
 | Pipeline Jenkins từ checkout tới deploy kèm Caddy | Jenkins LTS trong container, Docker daemon riêng | PASS |
 | 200 run, 20 máy cùng lúc, 50 luồng đọc catalog | Chạy tay trên laptop, máy giả lập: 200 thu đủ, 0 giao trùng, 0 lỗi 5xx | PASS |
+| Sao lưu, khôi phục, file hỏng, sổ cái lệch bị từ chối | `infra/backup.sh`, chạy tay trên Compose | PASS |
 | Staging công khai, hai mạng Internet thật | Cần VM và tên miền | CHƯA |
 | Model trả phí sẽ dùng khi quay demo | Cần key của developer | CHƯA |
 | Web, Host CLI | Chưa có mã | CHƯA |
