@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Mapping, Optional, Sequence
+from typing import Any, Callable, Mapping, Optional, Sequence
 
 
 @dataclass(frozen=True)
@@ -15,6 +15,8 @@ class LocalRunRequest:
     input: dict[str, Any]
     timeout_seconds: float
     environment: Mapping[str, str] = field(default_factory=dict)
+    # Called with (percent, message), at most once per second, from another thread.
+    on_progress: Optional[Callable[[int, str], None]] = None
 
 
 @dataclass(frozen=True)

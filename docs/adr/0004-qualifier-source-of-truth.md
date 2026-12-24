@@ -32,6 +32,9 @@ với hợp đồng M0 mà Tâm, Tân và web đã code theo. Theo cả hai thì
 |---|---|---|
 | 5, 6, 7 | `ack(ack_seq)`, tên khung riêng, nối lại phiên | `run.ack` gắn `ack_event_id`. Host chỉ mở tiến trình sau khi nhận ACK của accept. Mất phiên thì run kết thúc |
 | 5, 6, 7 | Adapter `local_http`, input ghi ra file | `local_process`: JSON qua stdin, một object JSON ở stdout |
+| 5 · FR-AGT-01, 04 | Máy bận trả `host_offline`, huỷ muộn trả `cancel_too_late` | `offer_rejected` và `conflict`, vì bảng mã lỗi v1 không có mã kia |
+| 5 · FR-AGT-03, 05 | `resume_cursors`, gửi lại khung chưa ACK, file kết quả lớn | Mất phiên thì run là `interrupted`, máy dừng agent và bỏ kết quả. Kết quả nằm gọn trong một khung 256 KiB |
+| 5 · FR-AGT-02 | Thư mục chạy là workspace tạm | Chạy ở thư mục agent, thư mục tạm riêng qua `AGENTHUB_WORK_DIR` |
 | 4, 5 | Tra khoá idempotency trước khi ghi | Unique index `(renter_user_id, idempotency_key)`. Request song song cùng khoá ra đúng một run |
 | 4, 5 | Release không ghi ledger, bắt buộc mã PSP | Có bút toán hold, capture, release. Chưa có PSP |
 | 8 · SCR-11 | "charged only when a result passes the checks" | Đúng khi phí huỷ là 0. Nếu đặt khác 0, màn thuê phải báo mức thu |

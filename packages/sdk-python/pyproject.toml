@@ -1,12 +1,27 @@
 [build-system]
-requires = ["setuptools>=68"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
 
 [project]
 name = "agenthub-host"
-version = "0.1.0"
-description = "Developer Host runtime components for AgentHub"
-requires-python = ">=3.9"
+version = "0.2.0"
+description = "AgentHub Host: run your agents on your own machine and serve them"
+requires-python = ">=3.11"
+# agenthub-review (services/review) is also required. It is not on PyPI, so it is not
+# listed here: pip must never look that name up on a public index.
+dependencies = [
+    "httpx>=0.27,<1",
+    "jsonschema[format-nongpl]>=4.23,<5",
+    "keyring>=25,<26",
+    "websockets>=15,<17",
+]
 
-[tool.setuptools.packages.find]
-include = ["agenthub_host*"]
+[project.scripts]
+agenthub = "agenthub_host.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["agenthub_host"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"../contracts/run-message.v1.schema.json" = "agenthub_host/run-message.v1.schema.json"
+"../contracts/error-code.v1.schema.json" = "agenthub_host/error-code.v1.schema.json"

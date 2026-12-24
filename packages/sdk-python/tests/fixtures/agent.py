@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 
@@ -67,6 +68,24 @@ elif mode == "child":
     (work_dir / "child.pid").write_text(str(child.pid))
     print("ready", file=sys.stderr, flush=True)
     time.sleep(60)
+elif mode == "beat":
+    subprocess.run([sys.executable, __file__, "child", payload["value"]])
+elif mode == "big_frame":
+    print(json.dumps({"value": "x" * (300 * 1024)}))
+elif mode == "surrogate":
+    print('{"value": "\\ud800"}')
+elif mode == "deadline":
+    deadline = datetime.fromisoformat(os.environ["AGENTHUB_DEADLINE_AT"])
+    left = (deadline - datetime.now(timezone.utc)).total_seconds()
+    print(json.dumps({"left": left}))
+elif mode == "progress":
+    print("AGENTHUB_PROGRESS not json", file=sys.stderr, flush=True)
+    print('AGENTHUB_PROGRESS {"percent": 900}', file=sys.stderr, flush=True)
+    for step in range(50):
+        line = json.dumps({"percent": step * 2, "message": f"step\x00 {step}"})
+        print("AGENTHUB_PROGRESS " + line, file=sys.stderr, flush=True)
+        time.sleep(0.01)
+    print("{}")
 elif mode == "orphan":
     child = subprocess.Popen([sys.executable, __file__, "child", payload["value"]])
     print(json.dumps({"child_pid": child.pid}))

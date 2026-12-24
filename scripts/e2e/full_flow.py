@@ -1,7 +1,7 @@
 """Trọn luồng vòng loại trên API đang chạy: đăng agent -> duyệt -> ghép máy -> thuê -> chạy.
 
 Cần 3 tài khoản demo đã seed và biến AGENTHUB_SEED_PASSWORD. Agent chạy thật trên máy này
-qua adapter local process. Đặt AGENTHUB_FAKE_MODEL=1 để không gọi model thật.
+qua lệnh `agenthub host`. Đặt AGENTHUB_FAKE_MODEL=1 để không gọi model thật.
 
     python -m scripts.e2e.full_flow --base-url http://127.0.0.1:8000
 """
@@ -18,11 +18,15 @@ from uuid import uuid4
 
 import httpx
 
+from agenthub_host.cli import server_url
+from agenthub_host.store import DeviceStore
 from agenthub_review import load_manifest
 
-from .demo_host import AGENT, EXAMPLES, check_url
 from .scenario1 import ROOT, RUN, Settings, exercise, require
 
+EXAMPLES = ROOT / "agents/examples"
+AGENT = "invoice-extractor"
+CONFIG = "agents/examples/agenthub.host.toml"
 REMOTE_HOST_SECONDS = 540  # Mã ghép sống 10 phút.
 INVOICE = """Harbour Print Ltd
 INVOICE No: INV-2041
@@ -134,13 +138,9 @@ def with_remote_host(base_url, renter, developer, agent) -> None:
     require(not online, "Another device already serves this agent, stop it first")
     known = {host["host_id"] for host in developer.get("hosts")}
     code = developer.post("hosts/pairing-codes", {})["pairing_code"]
-    print("Chạy trên máy developer, trong repo này:")
-    for step in (f"pair --code {code}", "serve"):
-        print(
-            f"  python -m scripts.e2e.demo_host {step}"
-            f" --base-url {base_url} --state ../host.json",
-            flush=True,
-        )
+    print("Run on the developer machine, in this repository:")
+    print(f"  agenthub host login --server {base_url} --code {code}")
+    print(f"  agenthub host serve --config {CONFIG}", flush=True)
     wait_online(renter, agent["digest"], True, REMOTE_HOST_SECONDS)
     rent_and_run(renter, developer, agent)
     # Chỉ thu hồi máy vừa ghép trong lần chạy này.
@@ -154,12 +154,14 @@ def with_remote_host(base_url, renter, developer, agent) -> None:
 def with_local_host(base_url, renter, developer, agent) -> None:
     code = developer.post("hosts/pairing-codes", {})["pairing_code"]
     with tempfile.TemporaryDirectory() as folder:
-        state = Path(folder) / "host.json"
-        host = [sys.executable, "-m", "scripts.e2e.demo_host"]
-        where = ["--base-url", base_url, "--state", str(state)]
-        subprocess.run([*host, "pair", *where, "--code", code], cwd=ROOT, check=True)
-        device = json.loads(state.read_text(encoding="utf8"))
-        serving = subprocess.Popen([*host, "serve", *where], cwd=ROOT)
+        host = [sys.executable, "-m", "agenthub_host.cli", "host"]
+        home = ["--home", folder]
+        # File token: máy thử bị thu hồi ở cuối, không để rác trong kho khoá của máy.
+        login = ["login", *home, "--server", base_url, "--code", code, "--token-file"]
+        subprocess.run([*host, *login], cwd=ROOT, check=True)
+        _, host_id, device_token = DeviceStore(Path(folder)).load()
+        serve = [*host, "serve", *home, "--config", CONFIG]
+        serving = subprocess.Popen(serve, cwd=ROOT)
         try:
             wait_online(renter, agent["digest"], True)
             rental = rent_and_run(renter, developer, agent)
@@ -173,24 +175,22 @@ def with_local_host(base_url, renter, developer, agent) -> None:
             Settings(
                 base_url,
                 rental["rental_id"],
-                device["host_id"],
+                host_id,
                 renter.token,
-                device["device_token"],
+                device_token,
             )
         )
-        revoked = developer.post(f"hosts/{device['host_id']}/revoke", {})
+        revoked = developer.post(f"hosts/{host_id}/revoke", {})
         require(revoked["online"] is False, "Host still online after revoke")
-        rejected = subprocess.run(
-            [*host, "serve", *where], cwd=ROOT, capture_output=True, timeout=30
-        )
+        rejected = subprocess.run(serve, cwd=ROOT, capture_output=True, timeout=30)
         require(rejected.returncode != 0, "Revoked device can still connect")
         require(b"403" in rejected.stderr, "Expected HTTP 403 for a revoked device")
-        print(f"host_id={device['host_id']} PASS revoked device rejected")
+        print(f"host_id={host_id} PASS revoked device rejected")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--base-url", required=True, type=check_url)
+    parser.add_argument("--base-url", required=True, type=server_url)
     parser.add_argument(
         "--remote-host",
         action="store_true",

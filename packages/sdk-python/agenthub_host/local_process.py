@@ -20,11 +20,16 @@ from typing import Optional
 
 from .models import LocalRunRequest, LocalRunResult
 
+if os.name == "nt":
+    from . import windows_job
+
 MAX_STDOUT_BYTES = 1024 * 1024
 MAX_STDERR_BYTES = 1024 * 1024
 MAX_STDERR_TAIL_BYTES = 64 * 1024
 POLL_SECONDS = 0.02
-TERMINATE_GRACE_SECONDS = 0.3
+KILL_GRACE_SECONDS = 5  # BR-45
+PROGRESS_MIN_INTERVAL_SECONDS = 1.0  # BR-45
+PROGRESS_MARK = b"AGENTHUB_PROGRESS "
 
 logger = logging.getLogger(__name__)
 
@@ -98,6 +103,23 @@ def _reject_nonfinite(value: str) -> None:
     raise ValueError("non-finite JSON number: " + value)
 
 
+def _progress(line: bytes) -> Optional[tuple[int, str]]:
+    """Read one `AGENTHUB_PROGRESS {"percent": 40, "message": "..."}` stderr line."""
+    if not line.startswith(PROGRESS_MARK):
+        return None
+    try:
+        value = json.loads(line[len(PROGRESS_MARK) :])
+        percent, message = value["percent"], value.get("message", "")
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        return None
+    if type(percent) is not int or not 0 <= percent <= 100:
+        return None
+    if not isinstance(message, str):
+        return None
+    # isprintable drops control characters and lone surrogates the relay refuses.
+    return percent, "".join(c for c in message if c.isprintable())[:500]
+
+
 class LocalRunHandle:
     """Thread-safe handle for one already-started local run."""
 
@@ -109,10 +131,12 @@ class LocalRunHandle:
         started: float,
         payload: bytes = b"",
         result: Optional[LocalRunResult] = None,
+        job: "Optional[windows_job.Job]" = None,
     ):
         self._request = request
         self._process = process
         self._temp_dir = temp_dir
+        self._job = job
         self._started = started
         self._payload = payload
         self._reason: Optional[str] = None
@@ -152,43 +176,56 @@ class LocalRunHandle:
             self._reason = reason
             process = self._process
 
-        if os.name == "nt":
-            # taskkill /T includes descendants; CREATE_NEW_PROCESS_GROUP alone does not.
+        if self._job is not None:
+            self._job.terminate()
+            return
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+        except OSError:
+            pass
+        until = time.monotonic() + KILL_GRACE_SECONDS
+        while process.poll() is None and time.monotonic() < until:
+            time.sleep(POLL_SECONDS)
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except OSError:
+            pass
+
+    def _kill_descendants(self) -> None:
+        """The leader may exit after spawning a background child. A run owns its
+        whole process tree, so do not leave that child running."""
+        assert self._process is not None
+        if self._job is not None:
+            self._job.terminate()
+            return
+        try:
+            os.killpg(self._process.pid, signal.SIGKILL)
+        except OSError:
+            pass
+
+    def _remove_workspace(self) -> None:
+        assert self._temp_dir is not None
+        # Windows frees the files of a terminated process a moment later.
+        for wait in (0.05, 0.2, 1, None):
             try:
-                subprocess.run(
-                    ["taskkill", "/PID", str(process.pid), "/T", "/F"],
-                    capture_output=True,
-                    check=False,
-                )
+                self._temp_dir.cleanup()
+                return
             except OSError:
-                if process.poll() is None:
-                    try:
-                        process.kill()
-                    except OSError:
-                        pass
-        else:
-            try:
-                os.killpg(process.pid, signal.SIGTERM)
-            except OSError:
-                if process.poll() is None:
-                    try:
-                        process.terminate()
-                    except OSError:
-                        pass
-            time.sleep(TERMINATE_GRACE_SECONDS)
-            try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except OSError:
-                if process.poll() is None:
-                    try:
-                        process.kill()
-                    except OSError:
-                        pass
+                if wait is None:
+                    logger.exception(
+                        "Could not remove temporary files for run_id=%s",
+                        self._request.run_id,
+                    )
+                else:
+                    time.sleep(wait)
 
     def _watch_output(self) -> None:
         assert self._temp_dir is not None
         output_path = Path(self._temp_dir.name) / "stdout"
         stderr_path = Path(self._temp_dir.name) / "stderr"
+        report = self._request.on_progress
+        offset, partial = 0, b""
+        latest, next_report = None, 0.0
         while not self._done.wait(POLL_SECONDS):
             try:
                 if output_path.stat().st_size > MAX_STDOUT_BYTES:
@@ -197,8 +234,21 @@ class LocalRunHandle:
                 if stderr_path.stat().st_size > MAX_STDERR_BYTES:
                     self._stop("stderr_too_large")
                     return
-            except FileNotFoundError:
+                if report is None:
+                    continue
+                with stderr_path.open("rb") as stream:
+                    stream.seek(offset)
+                    data = stream.read()
+            except OSError:
                 return
+            offset += len(data)
+            *lines, partial = (partial + data).split(b"\n")
+            for line in lines:
+                latest = _progress(line) or latest
+            if latest is not None and time.monotonic() >= next_report:
+                report(*latest)
+                latest = None
+                next_report = time.monotonic() + PROGRESS_MIN_INTERVAL_SECONDS
 
     def _run(self) -> None:
         assert self._process is not None and self._temp_dir is not None
@@ -213,13 +263,7 @@ class LocalRunHandle:
                 self._stop("timed_out")
                 process.communicate()
 
-            # The leader may exit after spawning a background child. A run owns
-            # its whole process group, so do not leave that child running.
-            if os.name != "nt":
-                try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except OSError:
-                    pass
+            self._kill_descendants()
 
             with self._lock:
                 reason = self._reason
@@ -278,13 +322,7 @@ class LocalRunHandle:
                 "",
             )
         finally:
-            try:
-                self._temp_dir.cleanup()
-            except OSError:
-                logger.exception(
-                    "Could not remove temporary files for run_id=%s",
-                    self._request.run_id,
-                )
+            self._remove_workspace()
         self._result = result
         self._done.set()
         logger.info(
@@ -304,6 +342,7 @@ class LocalProcessAdapter:
         started = time.monotonic()
         temp_dir = tempfile.TemporaryDirectory(prefix="agenthub-run-")
         work_dir = Path(temp_dir.name)
+        process = job = None
         try:
             with (
                 (work_dir / "stdout").open("wb") as stdout,
@@ -318,10 +357,18 @@ class LocalProcessAdapter:
                     env=_environment(request, work_dir),
                     start_new_session=(os.name != "nt"),
                     creationflags=(
-                        subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
+                        subprocess.CREATE_NEW_PROCESS_GROUP
+                        | windows_job.CREATE_SUSPENDED
+                        if os.name == "nt"
+                        else 0
                     ),
                 )
+            if os.name == "nt":
+                job = windows_job.Job(int(process._handle))
         except OSError:
+            if process is not None:
+                process.kill()
+                process.communicate()
             temp_dir.cleanup()
             logger.warning("Could not start local agent run_id=%s", request.run_id)
             result = LocalRunResult(
@@ -334,4 +381,6 @@ class LocalProcessAdapter:
                 "",
             )
             return LocalRunHandle(request, None, None, started, result=result)
-        return LocalRunHandle(request, process, temp_dir, started, payload=payload)
+        return LocalRunHandle(
+            request, process, temp_dir, started, payload=payload, job=job
+        )

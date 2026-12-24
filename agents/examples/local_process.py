@@ -24,6 +24,12 @@ def cancel(*_):
     raise Cancelled
 
 
+def progress(percent, message):
+    """The host forwards this line to the renter. Never put task content in it."""
+    line = json.dumps({"percent": percent, "message": message})
+    print("AGENTHUB_PROGRESS " + line, file=sys.stderr, flush=True)
+
+
 def main():
     run_id = UUID(os.environ["AGENTHUB_RUN_ID"])
     signal.signal(signal.SIGTERM, cancel)
@@ -42,6 +48,8 @@ def main():
         sys.path.insert(0, str(directory))
         from agent.main import run
 
+        progress(20, "Input checked, waiting for the model")
+
         # Provider libraries can emit banners or diagnostics with request content.
         with (
             open(os.devnull, "w") as sink,
@@ -49,6 +57,7 @@ def main():
             contextlib.redirect_stderr(sink),
         ):
             result = run(payload)
+        progress(90, "Checking the result")
         Draft202012Validator(
             spec["outputSchema"], format_checker=FormatChecker()
         ).validate(result)

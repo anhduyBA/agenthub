@@ -19,18 +19,13 @@ AGENTHUB_MODEL (LiteLLM provider/model ID with JSON mode) and AGENTHUB_MODEL_KEY
 from the developer's local secret store. Only use a provider account authorized
 for this use. The developer pays and the configured provider receives the input.
 
-## Adapter handoff to Tâm
+## Serving them on AgentHub
 
-Map the approved digest locally to the argv array
-`[python, <absolute path to agents/examples/local_process.py>, invoice-extractor]`
-or replace the final argument with support-reply. No shell. Pass only validated
-input JSON on stdin, close stdin and parse one UTF-8 JSON object from stdout.
-Set AGENTHUB_RUN_ID and AGENTHUB_DEADLINE_AT as in [Run v1](../../docs/run-protocol-v1.md).
-The process checks expiry, caps the provider timeout, and handles SIGTERM/SIGINT.
-The adapter owns hard cancellation, temporary cwd cleanup and the concurrency
-limit. sample_host.py rehearses these responsibilities for one invocation with
-a generated run_id. Its stdout safety limit is 256 KiB. The real host must
-also check the complete encoded WSS frame against that limit. On Windows the
-sample uses a Job Object, on POSIX a separate process group. It only runs the
-trusted examples. It has no relay or pairing logic. Never pass host credentials
-to the agent. Both manifests use zero host retention for task contents.
+[agenthub.host.toml](agenthub.host.toml) maps both manifests to `local_process.py`. Pair the machine and run
+`agenthub host serve --config agents/examples/agenthub.host.toml`, see the
+[host guide](../../packages/sdk-python/README.md). The process checks AGENTHUB_DEADLINE_AT, caps the
+provider timeout, handles SIGTERM/SIGINT and reports two progress steps. The host owns hard
+cancellation, the concurrency limit and the size of the encoded frame.
+
+sample_host.py rehearses one invocation without a relay. It only runs these trusted examples, with a
+256 KiB stdout limit. Both manifests use zero host retention for task contents.

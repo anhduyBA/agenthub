@@ -2,8 +2,8 @@
 
 Use synthetic data only. The API covers identity, listing, review, pairing, relay, runs,
 SSE and the simulated ledger. The [full flow script](../scripts/e2e/README.md) rehearses
-steps 2–7 without a browser. Filming still needs the public TLS staging server, Tâm's
-Host CLI (or the temporary demo host) and Thạch's web app. The static OpenAPI mock
+steps 2–7 without a browser, using the real [host command](../packages/sdk-python/README.md).
+Filming still needs the public TLS staging server and Thạch's web app. The static OpenAPI mock
 previews screens only. Record
 the build, UTC time and run_id for each take. Never film pairing codes or keys.
 
@@ -17,11 +17,11 @@ the build, UTC time and run_id for each take. Never film pairing codes or keys.
    as 0.1.0. Confirm pending and absent from the public catalog. As admin inspect
    the digest, execution limits, no connector scopes, retention and USD 5.00
    price. Approve with reason “Checked pasted invoice schema and seller disclosure”.
-3. On the laptop map the approved digest to the invoice local process. Configure
+3. On the laptop use `agents/examples/agenthub.host.toml`, which maps the invoice digest
+   to its local process. Configure
    Duy's own model locally or explicitly label the offline fixture on screen.
    Pair via `agenthub host login` with a one-use code and start `agenthub host serve`.
-   Show outbound WSS hello, heartbeat and the listing changing to online. Until the
-   Host CLI lands use `python -m scripts.e2e.demo_host pair` and `serve`.
+   Show outbound WSS hello, heartbeat and the listing changing to online.
 4. As renter, show author, version, price per success, zero declared retention days,
    refund terms, free cancellation, and
    **Developer can read task data**. Explain that model providers

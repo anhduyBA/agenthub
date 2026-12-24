@@ -3,7 +3,7 @@
 ## Luồng đầy đủ trên API thật
 
 Đăng agent → duyệt → ghép máy → online → thuê → chạy → SSE → đối chiếu sổ cái → kịch bản 1 →
-thu hồi máy. Agent mẫu chạy thật trên máy bạn qua adapter của Tâm. Cần API đang chạy và 3 tài
+thu hồi máy. Agent mẫu chạy thật trên máy bạn qua lệnh `agenthub host`. Cần API đang chạy và 3 tài
 khoản demo, xem [infra](../../infra/README.md).
 
 ```powershell
@@ -18,7 +18,7 @@ dùng để quay demo.
 
 ### Developer và người thuê ở hai mạng
 
-Trên máy người thuê, chạy `full_flow` với `--remote-host`. Script in ra hai lệnh `demo_host`, chạy
+Trên máy người thuê, chạy `full_flow` với `--remote-host`. Script in ra hai lệnh `agenthub host`, chạy
 chúng trên máy developer trong 9 phút. Mọi máy khác đang phục vụ agent này phải tắt trước.
 
 ```powershell
@@ -32,14 +32,7 @@ dùng Ollama trên máy developer, `AGENTHUB_MODEL=ollama_chat/qwen2.5:7b` (Apac
 một phút, vượt giới hạn 60 giây của agent. Sau đó mỗi hoá đơn khoảng 30 giây trên CPU, cần 5–6 GB RAM.
 Đừng dùng bản 1.5B (hay bỏ sót tổng tiền) hoặc 3B cho demo (giấy phép nghiên cứu).
 
-Muốn giữ máy online để thử web, dùng `demo_host.py` (host tạm, chờ Host CLI của Tâm):
-
-```powershell
-python -m scripts.e2e.demo_host pair --base-url URL --code MA --state host.json
-python -m scripts.e2e.demo_host serve --base-url URL --state host.json
-```
-
-`host.json` chứa device token. Đặt nó ngoài repo.
+Muốn giữ máy online để thử web thì chạy [`agenthub host`](../../packages/sdk-python/README.md) trực tiếp.
 
 ## Scenario 1 · disconnect before ACK
 

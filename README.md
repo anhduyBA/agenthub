@@ -12,7 +12,7 @@ Docx và hợp đồng khác nhau thì theo [ADR 0004](docs/adr/0004-qualifier-s
 
 - Duy phụ trách hợp đồng, duyệt listing, agent mẫu và tích hợp.
 - Châu phụ trách ghép máy, presence, relay, Run API, SSE, hạ tầng và credential broker.
-- Tâm phụ trách Host CLI và adapter.
+- Tâm phụ trách [lệnh `agenthub host`](packages/sdk-python/README.md) và adapter.
 - Tân phụ trách tài khoản, listing, catalog, rental và sổ cái.
 - Thạch phụ trách web marketplace và console.
 
@@ -38,6 +38,8 @@ See the [demo rehearsal and five acceptance scenarios](docs/demo-script.md).
 Run the [admin review API demo](services/api/REVIEW.md) locally.
 
 Try the [offline invoice and support agents](agents/examples/README.md).
+
+Serve your own agent with the [`agenthub host` command](packages/sdk-python/README.md).
 
 ## Verify
 

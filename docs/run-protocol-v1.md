@@ -94,7 +94,10 @@ Presence is independent of the terminal state.
 Host chooses an installed executable by digest, sets AGENTHUB_RUN_ID and
 AGENTHUB_DEADLINE_AT (UTC), enforces timeoutSeconds and maxConcurrentRuns, and
 owns a fresh temporary working directory per invocation. Send just the validated
-input object on stdin and close it. Require exit 0 and exactly one UTF-8 JSON
+input object on stdin and close it. AGENTHUB_DEADLINE_AT is expressed in the host's own clock,
+derived from the durations in the offer. An agent may report progress with stderr lines
+`AGENTHUB_PROGRESS {"percent": 40, "message": "..."}`. The host forwards at most one per
+second as run.progress, so they must not contain task content. Require exit 0 and exactly one UTF-8 JSON
 output object on stdout. Send redacted diagnostics to stderr. The host terminates
 the process tree on cancel or timeout, reaps it and removes the directory even on
 failure. Never forward relay bearer credentials. Map invalid output to invalid_output,

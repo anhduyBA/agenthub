@@ -13,7 +13,7 @@ The repository starts on 16 December 2026, inside the registration and submissio
 | Listing and review, sample agents, end-to-end scripts | API modules, prompts, normalisation and checking code, 12 synthetic test cases | Duy |
 | Relay and task lifecycle | Device pairing, WSS sessions, leases, cancellation, live events, deployment and backup | Châu, with Duy |
 | Accounts, rental, ledger | Database schema, fixed rental terms, double-entry ledger | Tân, with Duy |
-| Host adapter | Runs an agent as a local process with time limit and cancellation | Tâm |
+| Developer host | `agenthub host` command: pairing, outbound session, reconnection, local process adapter | Tâm, with Duy |
 | Marketplace screens | In development | Thạch |
 
 **Work from before the contest:** none recorded in the repository. Each member must confirm this.

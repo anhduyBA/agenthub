@@ -102,7 +102,6 @@ class LocalProcessTests(unittest.TestCase):
         self.assertEqual(cancelled_result.error_code, "cancelled")
         self.assertFalse(cancelled_dir.exists())
 
-    @unittest.skipIf(os.name == "nt", "POSIX process-group check")
     def test_cancel_stops_descendants(self):
         handle = ADAPTER.start(request("child"))
         # The fixture writes child.pid only after its descendant has started.
@@ -125,7 +124,6 @@ class LocalProcessTests(unittest.TestCase):
             with self.assertRaises(ProcessLookupError):
                 os.kill(child_pid, 0)
 
-    @unittest.skipUnless(sys.platform == "darwin", "macOS process-group check")
     def test_success_stops_background_descendants(self):
         with tempfile.TemporaryDirectory() as external:
             beat = Path(external) / "beat"
@@ -140,7 +138,7 @@ class LocalProcessTests(unittest.TestCase):
             finally:
                 try:
                     os.kill(child_pid, 9)
-                except ProcessLookupError:
+                except OSError:
                     pass
 
     def test_input_validation_and_no_shell_interpretation(self):

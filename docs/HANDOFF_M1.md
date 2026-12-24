@@ -6,15 +6,16 @@
 
 API chạy trọn luồng vòng loại trên PostgreSQL và Redis thật: đăng nhập → đăng agent → duyệt →
 ghép máy → online → thuê → chạy → SSE → chia tiền → thu hồi máy. Agent chạy trên máy developer
-qua adapter của Tâm. Nhánh này gộp M0, sổ cái, module của Tân, adapter của Tâm và nhánh `longt`.
+qua lệnh `agenthub host login/serve`. Nhánh này gộp M0, sổ cái, module của Tân, adapter của Tâm và nhánh `longt`.
 
 - Chạy thử luồng: [scripts/e2e](../scripts/e2e/README.md). Dựng server: [infra](../infra/README.md).
+- Đưa máy developer online: [agenthub host](../packages/sdk-python/README.md).
 - Quy tắc chạy và bảng trạng thái, tiền: [module Run](../services/api/app/modules/run/README.md).
 - Docx và hợp đồng khác nhau thì theo [ADR 0004](adr/0004-qualifier-source-of-truth.md).
 
 ## 2. Đã kiểm và chưa kiểm
 
-Bộ test trong container như Jenkins chạy: **398 passed, 5 skipped** (4 kịch bản chờ tích hợp, 1 test chỉ cho macOS).
+Bộ test trong container như Jenkins chạy: **456 passed, 4 skipped** (kịch bản 2–5 chờ tích hợp).
 
 | Hành vi | Bằng chứng | Trạng thái |
 |---|---|---|
@@ -24,6 +25,9 @@ Bộ test trong container như Jenkins chạy: **398 passed, 5 skipped** (4 kị
 | Request song song cùng khoá ra một run, người khác không đọc được run | `test_relay.py` | PASS |
 | API bị kill rồi khởi động lại, run dở kết thúc và nhả tiền | `test_relay.py` | PASS |
 | Thu hồi máy đã commit thì result tới sau không được trả tiền | `test_relay.py` | PASS |
+| Lệnh `agenthub host` thật với relay thật: run liên tiếp, huỷ, API chết, host chết, thu hồi, hai bản cùng máy | `test_host_cli.py`, Windows và Linux | PASS |
+| Đứt mạng im lặng 60 giây qua TLS: offline sau 38 giây, có mạng lại thì tự online và chạy tiếp | Hai mạng Docker, chạy tay trên một máy | PASS |
+| Nối lại 1, 2, 4… 60 giây, không chạy trùng, sai đồng hồ, tiến độ, log không lộ dữ liệu, kho khoá | `packages/sdk-python/tests` | PASS |
 | Trọn luồng và kịch bản 1 qua HTTP, qua TLS bằng Caddy | `full_flow.py`, chạy trên một máy | PASS |
 | Nâng, hạ, nâng lại schema khi DB đã có dữ liệu từ bản mới nhất của Tân | Chạy tay | PASS |
 | Developer và người thuê ở hai mạng Docker tách biệt, chỉ gặp nhau qua TLS | `full_flow.py --remote-host`, chạy trên một máy | PASS |
@@ -33,7 +37,8 @@ Bộ test trong container như Jenkins chạy: **398 passed, 5 skipped** (4 kị
 | Sao lưu, khôi phục, file hỏng, sổ cái lệch bị từ chối | `infra/backup.sh`, chạy tay trên Compose | PASS |
 | Staging công khai, hai mạng Internet thật | Cần VM và tên miền | CHƯA |
 | Model trả phí sẽ dùng khi quay demo | Cần key của developer | CHƯA |
-| Web, Host CLI | Chưa có mã | CHƯA |
+| Web | Thạch đang làm | CHƯA |
+| MCP connector, adapter `claude -p` và `codex exec` | Ngoài phạm vi vòng loại theo bản chia việc 3 | CHƯA |
 | Kịch bản 2–5 | Cần broker, MCP, PSP | CHƯA |
 
 ## 3. Việc của từng người
@@ -52,12 +57,14 @@ Xong khi scripts.e2e.full_flow --remote-host đạt với máy developer ở m�
 
 ### Tâm
 
+Lệnh `agenthub host login/serve`, tự nối lại, chống chạy trùng, tiến độ và dọn tiến trình đã có mã (Duy làm
+hộ). Còn lại: đọc, duyệt và thử trên máy của bạn, nhất là macOS vì chưa ai chạy lệnh mới trên đó.
+
 ```text
-Đọc docs/run-protocol-v1.md, services/api/app/modules/host/README.md và scripts/e2e/demo_host.py.
-Làm lệnh `agenthub host login` và `agenthub host serve` trong packages/sdk-python, dùng LocalProcessAdapter sẵn có.
-Chỉ mở tiến trình sau khi nhận run.ack của run.accept. Lưu run_id đã nhận xuống đĩa để không chạy trùng.
-Tự kết nối lại khi rớt mạng hoặc mã 4408, dừng hẳn khi 4403 hoặc 4409. Token cất trong kho khoá của hệ điều hành.
-Xong khi full_flow.py đạt với lệnh mới thay cho demo_host.py.
+Đọc packages/sdk-python/README.md rồi review packages/sdk-python/agenthub_host, chú ý host.py và local_process.py.
+Chạy python -m pytest packages/sdk-python trên máy mình, báo lỗi kèm test tái hiện.
+Ghép máy với staging bằng agenthub host login, chạy serve, thử tắt Wi-Fi giữa lúc run đang chạy.
+Không làm MCP hay adapter claude/codex trước ngày nộp 3/1.
 ```
 
 ### Tân

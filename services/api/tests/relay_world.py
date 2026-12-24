@@ -79,7 +79,7 @@ class World:
     def __init__(self, engine, server, timeout_seconds=60):
         self.server = server
         tag = uuid4().hex[:12]
-        manifest = deepcopy(load_manifest(EXAMPLE)[0])
+        manifest = self.manifest = deepcopy(load_manifest(EXAMPLE)[0])
         manifest["metadata"]["slug"] = f"agent-{tag}"
         manifest["spec"]["execution"]["timeoutSeconds"] = timeout_seconds
         with Session(engine) as db:
