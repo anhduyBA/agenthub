@@ -41,7 +41,7 @@ Phần relay, `POST /v1/runs`, lease, idempotency, SSE và Compose đã có mã.
 ```text
 Đọc docs/HANDOFF_M1.md, infra/README.md và services/api/app/modules/{host,run}.
 Review máy trạng thái và khoá trong run/service.py, báo lỗi kèm test tái hiện.
-Dựng staging trên VM bằng docker-compose.staging.yml, tạo tài khoản demo, sửa Jenkinsfile để deploy kèm Caddy.
+Dựng staging trên VM bằng docker-compose.staging.yml, tạo tài khoản demo, đặt AGENTHUB_DOMAIN trong credential agenthub-env rồi chạy Jenkins.
 Xong khi scripts.e2e.full_flow đạt từ một laptop ở mạng khác. Không tăng số worker của API.
 ```
 

@@ -34,7 +34,7 @@ docker compose --env-file .env -f infra/docker-compose.yml -f infra/docker-compo
 curl https://<ten-mien>/health
 ```
 
-Sau đó chạy [luồng đầy đủ](../scripts/e2e/README.md) từ một máy ở mạng khác. Bước này đã thử với tên `localhost` và CA nội bộ của Caddy, chưa thử trên VM công khai. `Jenkinsfile` hiện chỉ dùng file Compose chính, chưa bật Caddy.
+Sau đó chạy [luồng đầy đủ](../scripts/e2e/README.md) từ một máy ở mạng khác. Bước này đã thử với tên `localhost` và CA nội bộ của Caddy, chưa thử trên VM công khai. Jenkins cũng deploy kèm Caddy khi credential `agenthub-env` có `AGENTHUB_DOMAIN`.
 
 ## Chạy test trong container
 
