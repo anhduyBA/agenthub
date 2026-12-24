@@ -25,7 +25,7 @@ from ..ledger import Ledger, on_run_state
 from ..registry.versions import output_schema
 from ..rental.access import RunnableRental, cancel_charge_percent, rental_for_run
 from ..review.store import ReviewError
-from .contract import HOST_FRAMES, TRANSITIONS, fingerprint, frame, matches
+from .contract import HOST_FRAMES, TRANSITIONS, fingerprint, frame, matches, storable
 from .models import ACTIVE_STATUSES, HostEvent, Run, RunEvent
 
 audit = logging.getLogger("agenthub.audit.run")
@@ -127,7 +127,8 @@ def create_run(
         return _replay(existing, request_hash)
 
     rental = rental_for_run(db, rental_id, renter)
-    if len(json.dumps(payload, ensure_ascii=False).encode()) > settings.MAX_INPUT_BYTES:
+    size = len(json.dumps(payload, ensure_ascii=False).encode(errors="replace"))
+    if size > settings.MAX_INPUT_BYTES:
         raise ReviewError(413, "payload_too_large", "Input is too large")
     if not matches(rental.input_schema, payload):
         raise ReviewError(422, "invalid_request", "Input does not match the agent")
@@ -232,7 +233,9 @@ def cancel_run(db: Session, relay: Relay, renter: UUID, run_id: UUID) -> dict[st
     run = _lock(db, run_id)
     if run.status == "cancelled":
         return snapshot(run)
+    _expire(db, run)  # Đã quá hạn thì là hết giờ, không phải huỷ có thu phí.
     if "cancelled" not in TRANSITIONS.get(run.status, ()):
+        db.commit()
         raise ReviewError(409, "conflict", "Run already finished")
     _move(db, run, "cancelled", "cancelled")
     message = frame("run.cancel", run.id, _next_seq(run), lease_id=str(run.lease_id))
@@ -345,6 +348,8 @@ def _apply(
         run.started_at = datetime.now(UTC)
         _move(db, run, "running")
     elif state == "running" and kind == "run.progress":
+        if not storable(message.get("message")):
+            return "invalid_frame", "Unsupported characters in progress"
         run.progress = {"percent": message["percent"]}
         if message.get("message"):
             run.progress["message"] = message["message"]

@@ -134,14 +134,17 @@ class World:
         self.host_id, self.device_token = self.pair("dev")
 
     def call(self, who, method, path, body=None, key=None):
-        headers = {"Authorization": f"Bearer {self.tokens[who]}"} if who else {}
+        headers = {"Content-Type": "application/json"}
+        if who:
+            headers["Authorization"] = f"Bearer {self.tokens[who]}"
         if method == "POST":
             headers["Idempotency-Key"] = str(key or uuid4())
         return httpx.request(
             method,
             f"{self.server.url}/v1/{path}",
             headers=headers,
-            json=body,
+            # json.dumps để gửi được cả surrogate lẻ, thứ httpx không mã hoá nổi.
+            content=None if body is None else json.dumps(body),
             timeout=15,
             trust_env=False,
         )

@@ -299,6 +299,63 @@ def test_output_must_match_the_published_schema(world):
     assert world.books(run_id) == RELEASED
 
 
+def test_unstorable_text_and_numbers_do_not_kill_the_session(world):
+    """Postgres JSONB từ chối NUL, surrogate lẻ và vô cực; chỉ run đó được hỏng."""
+
+    def running():
+        device.send_session("host.heartbeat")
+        run_id = world.start()["run_id"]
+        device.offer()
+        device.ok("run.accept")
+        device.ok("run.started")
+        return run_id
+
+    def send_raw(frame, raw):
+        device.ws.send(json.dumps(frame).replace('"@"', raw))
+        return device.recv()
+
+    with world.device() as device:
+        for field, raw in [
+            ("vendor", r'"\u0000"'),
+            ("vendor", r'"\ud800"'),
+            ("total", "1e400"),
+        ]:
+            run_id = running()
+            if field == "vendor":
+                progress = device.build("run.progress", percent=1, message="@")
+                assert send_raw(progress, raw)["code"] == "invalid_frame"
+            result = device.build("run.result", output={**OUTPUT, field: "@"})
+            assert send_raw(result, raw)["type"] == "run.ack"
+            run = world.run(run_id)
+            assert (run["state"], run["error"]) == ("failed", "invalid_output")
+            assert world.books(run_id) == RELEASED
+
+        # Chuỗi văn bản "\u0000" (có dấu gạch chéo) là chữ bình thường, vẫn hợp lệ.
+        run_id = running()
+        device.ok("run.result", output={**OUTPUT, "vendor": r"C:\u0000"})
+        assert world.run(run_id)["output"]["vendor"] == r"C:\u0000"
+
+    for bad in ("\x00", "\ud800"):
+        body = {"rental_id": world.rental_id, "input": {"text": bad}}
+        assert world.call("alice", "POST", "runs", body).status_code == 422
+
+
+def test_cancel_after_the_deadline_is_a_free_timeout(world, relay_engine):
+    with world.device() as device:
+        run_id = world.start()["run_id"]
+        device.offer()
+        device.ok("run.accept")
+        with relay_engine.begin() as db:
+            db.execute(
+                text("UPDATE run.runs SET deadline_at = now() WHERE id = :id"),
+                {"id": run_id},
+            )
+        late = world.call("alice", "POST", f"runs/{run_id}/cancel", {})
+        assert late.status_code == 409
+        assert world.run(run_id)["state"] == "timed_out"
+    assert world.books(run_id) == RELEASED
+
+
 def test_deadline_times_out_and_fences_the_late_result(relay_engine, server):
     world = World(relay_engine, server, timeout_seconds=1)
     with world.device() as device:

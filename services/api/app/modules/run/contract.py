@@ -63,11 +63,22 @@ def parse_frame(raw: str) -> dict[str, Any] | None:
         return None
 
 
+def storable(value: Any) -> bool:
+    """Postgres JSONB không nhận NUL, surrogate lẻ, NaN và vô cực (kể cả 1e400)."""
+    try:
+        text = json.dumps(value, ensure_ascii=False, allow_nan=False)
+        text.encode()
+    except (ValueError, RecursionError):
+        return False
+    # Bỏ các cặp gạch chéo trước, để chữ "\\u0000" bình thường không bị nhầm là NUL.
+    return r"\u0000" not in text.replace(r"\\", "")
+
+
 def matches(schema: dict[str, Any], value: Any) -> bool:
     try:
-        return Draft202012Validator(schema, format_checker=FormatChecker()).is_valid(
-            value
-        )
+        return storable(value) and Draft202012Validator(
+            schema, format_checker=FormatChecker()
+        ).is_valid(value)
     except RecursionError:
         return False
 
