@@ -1,5 +1,6 @@
 """Storage seam for the future M4 SQL tables. See README for transaction rules."""
 
+from collections import Counter
 from threading import Lock
 from typing import Protocol
 from uuid import UUID
@@ -21,7 +22,11 @@ class LedgerRepository(Protocol):
         ...
 
     def entries(self) -> tuple[Entry, ...]:
-        """Consistent read for balances and earnings."""
+        """Consistent read for balances."""
+        ...
+
+    def captured(self, developer_user_id: UUID) -> list[tuple[str, str, int]]:
+        """(currency, account, total) over the captures of one developer's agents."""
         ...
 
 
@@ -50,3 +55,15 @@ class MemoryRepository:
     def entries(self) -> tuple[Entry, ...]:
         with self._lock:
             return tuple(entry for journal in self._runs.values() for entry in journal)
+
+    def captured(self, developer_user_id: UUID) -> list[tuple[str, str, int]]:
+        totals = Counter()
+        for entry in self.entries():
+            if (
+                entry.kind == "capture"
+                and entry.rental.developer_user_id == developer_user_id
+            ):
+                for posting in entry.postings:
+                    key = entry.rental.currency, posting.account
+                    totals[key] += posting.amount_minor
+        return [(*key, total) for key, total in totals.items()]

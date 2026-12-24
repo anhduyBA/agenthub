@@ -4,6 +4,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DataError
 from sqlalchemy.orm import Session
 
 from .db import get_engine
@@ -58,6 +60,15 @@ if not logging.getLogger("agenthub").handlers:
 
 app = FastAPI(title="AgentHub API", lifespan=lifespan)
 app.state.relay = Relay()
+
+
+@app.exception_handler(DataError)
+def unstorable(request, exc: DataError) -> JSONResponse:
+    """Postgres không lưu được giá trị, ví dụ chuỗi có ký tự NUL: lỗi của người gửi."""
+    logger.warning("Unstorable value path=%s", request.url.path)
+    return JSONResponse(
+        {"code": "invalid_request", "message": "Unsupported characters in request"}, 422
+    )
 
 
 @app.get("/health")

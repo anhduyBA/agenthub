@@ -9,14 +9,14 @@ from collections import defaultdict
 from collections.abc import Iterable
 from uuid import UUID
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..ledger import Entry, RentalSnapshot
 from ..ledger.domain import Posting
-from ..rental.access import rental_terms
-from ..run.access import rentals_of_runs
+from ..rental.access import rental_terms, rentals_sold_by
+from ..run.access import rentals_of_runs, runs_of
 from .models import LedgerEntry, LedgerTransaction
 
 SETTLEMENTS = ("capture", "release")
@@ -60,6 +60,23 @@ class SqlRepository:
                 LedgerTransaction.created_at, LedgerTransaction.id
             )
         )
+
+    def captured(self, developer_user_id: UUID) -> list[tuple[str, str, int]]:
+        # Cộng trong DB: đọc cả sổ về thì trang thu nhập chậm dần theo số run của sàn.
+        runs = runs_of(rentals_sold_by(developer_user_id))
+        rows = self._db.execute(
+            select(
+                LedgerEntry.currency,
+                LedgerEntry.account,
+                func.sum(LedgerEntry.amount_minor),
+            )
+            .join(LedgerTransaction, LedgerTransaction.id == LedgerEntry.transaction_id)
+            .where(
+                LedgerTransaction.kind == "capture", LedgerTransaction.run_id.in_(runs)
+            )
+            .group_by(LedgerEntry.currency, LedgerEntry.account)
+        )
+        return [(currency, account, int(total)) for currency, account, total in rows]
 
     def _insert(self, entry: Entry) -> None:
         transaction = LedgerTransaction(

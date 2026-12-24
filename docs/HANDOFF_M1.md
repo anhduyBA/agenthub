@@ -15,7 +15,7 @@ qua lệnh `agenthub host login/serve`. Nhánh này gộp M0, sổ cái, module 
 
 ## 2. Đã kiểm và chưa kiểm
 
-Bộ test trong container như Jenkins chạy: **456 passed, 4 skipped** (kịch bản 2–5 chờ tích hợp).
+Bộ test trong container như Jenkins chạy: **463 passed, 4 skipped** (kịch bản 2–5 chờ tích hợp).
 
 | Hành vi | Bằng chứng | Trạng thái |
 |---|---|---|
@@ -71,9 +71,9 @@ Không làm MCP hay adapter claude/codex trước ngày nộp 3/1.
 
 ```text
 Rebase lên feat/duy/m1-host-relay. Nhánh này đã sửa: khoá điều khoản rental trong DB, thứ tự catalog, online thật, khoá idempotency theo người thuê.
-Còn lại: nâng schema từ các revision cũ đã bị sửa nội dung; mật khẩu seed riêng cho từng vai trò;
-gửi lại cùng Idempotency-Key phải trả kết quả gốc; accept_disclosure chỉ nhận đúng true, không nhận 1;
-giới hạn độ dài version và plan_id; tính earnings bằng SQL. Mỗi mục kèm test.
+Duy đã sửa thêm, nhờ review: gửi lại cùng Idempotency-Key trả đúng kết quả lúc tạo; accept_disclosure chỉ nhận true;
+version và plan_id tối đa 64 ký tự; ký tự NUL trả 422; earnings cộng bằng SQL; mật khẩu seed riêng theo vai.
+Còn lại: DB dev nào tạo từ revision cũ đã bị sửa nội dung thì xoá volume và migrate lại, đừng nâng tiếp.
 ```
 
 ### Thạch

@@ -198,10 +198,18 @@ def main() -> int:
     )
     args = parser.parse_args()
     base_url = args.base_url
-    password = os.environ["AGENTHUB_SEED_PASSWORD"]
+    shared = os.getenv("AGENTHUB_SEED_PASSWORD", "")
     renter, developer, admin = (
-        Client(base_url, f"{name}@agenthub.local", password)
-        for name in ("enduser", "developer", "admin")
+        Client(
+            base_url,
+            f"{name}@agenthub.local",
+            os.getenv(f"AGENTHUB_SEED_PASSWORD_{role}") or shared,
+        )
+        for name, role in (
+            ("enduser", "END_USER"),
+            ("developer", "DEVELOPER"),
+            ("admin", "ADMIN"),
+        )
     )
     manifest, digest = load_manifest(EXAMPLES / AGENT / "agenthub.yaml")
     agent = publish(developer, admin, manifest, digest)

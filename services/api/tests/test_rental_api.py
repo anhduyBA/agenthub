@@ -288,10 +288,21 @@ def test_unapproved_versions_look_missing(client, session, users, versions):
         {"plan_id": "Bad-Plan"},
         {"accept_disclosure": False},
         {"accept_disclosure": None},
+        {"accept_disclosure": 1},
+        {"accept_disclosure": "true"},
         {"version_id": "not-a-uuid"},
         {"refund": True},
     ],
-    ids=["unknown-plan", "bad-plan", "declined", "no-consent", "bad-id", "extra"],
+    ids=[
+        "unknown-plan",
+        "bad-plan",
+        "declined",
+        "no-consent",
+        "one",
+        "text",
+        "bad-id",
+        "extra",
+    ],
 )
 def test_invalid_rental_requests(client, session, users, versions, change):
     response = rent(

@@ -96,6 +96,11 @@ def _version_view(version: AgentVersion) -> VersionView:
     )
 
 
+def _submitted_view(version: AgentVersion) -> VersionView:
+    """Gửi lại nhận đúng kết quả lúc nộp: pending, kể cả khi đã duyệt xong."""
+    return _version_view(version).model_copy(update={"status": "pending"})
+
+
 def _agent_by_key(db: Session, developer_user_id: UUID, key: UUID) -> Agent | None:
     return db.scalar(
         select(Agent).where(
@@ -158,7 +163,7 @@ def submit_version(
     if existing is not None:
         # Digest là hash chuẩn hoá của manifest: cùng digest nghĩa là cùng nội dung.
         _conflict_on_replay(existing.digest == digest)
-        return _version_view(existing)
+        return _submitted_view(existing)
     if manifest["metadata"]["slug"] != agent.slug:
         raise ReviewError(422, "invalid_manifest", "Manifest slug must match the agent")
     if manifest["spec"]["connectors"]:
@@ -181,6 +186,6 @@ def submit_version(
         if existing is None:
             raise ReviewError(409, "conflict", "Version already submitted") from None
         _conflict_on_replay(existing.digest == digest)
-        return _version_view(existing)
+        return _submitted_view(existing)
     db.commit()
     return _version_view(version)

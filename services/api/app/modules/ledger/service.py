@@ -85,15 +85,8 @@ class Ledger:
 
     def earnings(self, developer_user_id: UUID) -> list[Earnings]:
         totals = defaultdict(Counter)
-        for entry in self._repository.entries():
-            if (
-                entry.kind == "capture"
-                and entry.rental.developer_user_id == developer_user_id
-            ):
-                for posting in entry.postings:
-                    totals[entry.rental.currency][posting.account] += (
-                        posting.amount_minor
-                    )
+        for currency, account, total in self._repository.captured(developer_user_id):
+            totals[currency][account] = total
         return [
             Earnings(
                 currency,

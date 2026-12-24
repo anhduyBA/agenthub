@@ -198,6 +198,37 @@ def test_developer_submits_a_pending_version(client, session, dev, agent_id):
     assert approved_version(session, body["version_id"]) is None
 
 
+def test_submit_replay_returns_the_original_outcome(
+    client, session, users, dev, agent_id
+):
+    key = str(uuid4())
+    first = submit(client, dev, agent_id, key=key).json()
+    reviewed = client.post(
+        f"/v1/admin/versions/{first['version_id']}/review",
+        headers={**bearer(session, users["admin"]), "Idempotency-Key": str(uuid4())},
+        json={"decision": "approved", "reason": "ok"},
+    )
+    assert reviewed.is_success
+    replay = submit(client, dev, agent_id, key=key)
+    assert replay.status_code == 201 and replay.json() == first
+
+
+@pytest.mark.parametrize("long", ["version", "plan"])
+def test_values_longer_than_the_database_are_invalid(client, dev, agent_id, long):
+    manifest = changed(version="1.0." + "1" * 61) if long == "version" else changed()
+    if long == "plan":
+        manifest["spec"]["pricingPlans"][0]["id"] = "p" * 65
+    response = submit(client, dev, agent_id, manifest)
+    assert (response.status_code, response.json()["code"]) == (422, "invalid_manifest")
+
+
+def test_nul_character_is_the_callers_error(client, dev, agent_id):
+    manifest = changed()
+    manifest["metadata"]["displayName"] = "Bad\x00name"
+    response = submit(client, dev, agent_id, manifest)
+    assert (response.status_code, response.json()["code"]) == (422, "invalid_request")
+
+
 def test_submit_replay_and_key_reuse(client, session, dev, agent_id):
     key = str(uuid4())
     first = submit(client, dev, agent_id, key=key)

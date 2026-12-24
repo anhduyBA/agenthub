@@ -13,7 +13,8 @@ curl http://localhost:8000/health
 
 Compose chạy PostgreSQL có pgvector, Redis và MinIO, nâng schema bằng service `migrate`, rồi mới mở API. Migration lỗi thì API không khởi động. API mặc định mở cổng 8000; các cổng hạ tầng chỉ lắng nghe trên `127.0.0.1`. Có thể đổi cổng bằng các biến trong `.env`. Dữ liệu của PostgreSQL, Redis và MinIO được giữ trong Docker volumes.
 
-Tạo 3 tài khoản demo (chạy lại không tạo trùng):
+Tạo 3 tài khoản demo (chạy lại không tạo trùng). Máy chủ công khai phải thêm `-e AGENTHUB_SEED_PASSWORD_ADMIN='<mat-khau-khac>'` và
+`-e AGENTHUB_SEED_PASSWORD_DEVELOPER='<mat-khau-khac>'`, vì giám khảo chỉ nên có mật khẩu người thuê:
 
 ```bash
 docker compose --env-file .env -f infra/docker-compose.yml exec -e AGENTHUB_SEED_PASSWORD='<mat-khau>' api python -m app.modules.identity.seed

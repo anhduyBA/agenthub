@@ -5,12 +5,16 @@ Chạy trong container api (sau `alembic upgrade head`):
     docker compose -f infra/docker-compose.yml --env-file .env exec \
         -e AGENTHUB_SEED_PASSWORD=<mat-khau> api python -m app.modules.identity.seed
 
+Đặt AGENTHUB_SEED_PASSWORD_ADMIN, _DEVELOPER hoặc _END_USER để vai đó có mật khẩu riêng.
+Máy chủ công khai phải đặt riêng cho admin: ai cầm mật khẩu người thuê cũng thử được.
+
 Mật khẩu lấy từ biến môi trường, không ghi trong code. Chạy lại không tạo trùng
 và không đổi mật khẩu của tài khoản đã có.
 """
 
 import os
 import sys
+from collections.abc import Mapping
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -27,9 +31,18 @@ DEMO_ACCOUNTS = (
 )
 
 
-def seed_accounts(db: Session, password: str) -> list[str]:
+def passwords_from(environ: Mapping[str, str]) -> dict[str, str]:
+    """Mật khẩu theo vai: biến riêng của vai, không có thì dùng biến chung."""
+    shared = environ.get("AGENTHUB_SEED_PASSWORD", "")
+    return {
+        role: environ.get(f"AGENTHUB_SEED_PASSWORD_{role.upper()}") or shared
+        for _, role, _ in DEMO_ACCOUNTS
+    }
+
+
+def seed_accounts(db: Session, passwords: Mapping[str, str]) -> list[str]:
     """Tạo các tài khoản demo còn thiếu, trả danh sách email vừa tạo."""
-    if not password:
+    if not all(passwords[role] for _, role, _ in DEMO_ACCOUNTS):
         raise ValueError("Seed password must not be empty")
     emails = [email for email, _, _ in DEMO_ACCOUNTS]
     existing = set(db.scalars(select(User.email).where(User.email.in_(emails))))
@@ -40,7 +53,7 @@ def seed_accounts(db: Session, password: str) -> list[str]:
         db.add(
             User(
                 email=email,
-                password_hash=hash_password(password),
+                password_hash=hash_password(passwords[role]),
                 role=role,
                 display_name=display_name,
             )
@@ -51,12 +64,12 @@ def seed_accounts(db: Session, password: str) -> list[str]:
 
 
 def main() -> int:
-    password = os.environ.get("AGENTHUB_SEED_PASSWORD", "")
-    if not password:
+    passwords = passwords_from(os.environ)
+    if not all(passwords.values()):
         print("Set AGENTHUB_SEED_PASSWORD before seeding.", file=sys.stderr)
         return 1
     with Session(get_engine()) as db, db.begin():
-        created = seed_accounts(db, password)
+        created = seed_accounts(db, passwords)
     print(f"Created {len(created)} account(s): {', '.join(created) or 'none'}")
     return 0
 

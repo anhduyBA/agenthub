@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
 from .models import Agent, AgentVersion
@@ -61,6 +61,15 @@ def version_owners(
         .where(AgentVersion.id.in_(set(version_ids)))
     )
     return dict(rows.all())
+
+
+def versions_of(developer_user_id: uuid.UUID) -> Select:
+    """Subquery id mọi version của một developer."""
+    return (
+        select(AgentVersion.id)
+        .join(Agent, Agent.id == AgentVersion.agent_id)
+        .where(Agent.developer_user_id == developer_user_id)
+    )
 
 
 def output_schema(db: Session, digest: str) -> dict[str, Any]:

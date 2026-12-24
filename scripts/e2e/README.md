@@ -13,6 +13,8 @@ $env:AGENTHUB_FAKE_MODEL = "1"   # Bỏ dòng này và đặt AGENTHUB_MODEL, AG
 python -m scripts.e2e.full_flow --base-url http://127.0.0.1:8000
 ```
 
+Vai có mật khẩu riêng thì đặt thêm `AGENTHUB_SEED_PASSWORD_ADMIN`, `_DEVELOPER` hoặc `_END_USER`.
+
 Mỗi lần chạy ghép một máy mới, tạo một rental và ghi bút toán giả lập vào DB đó. Agent đã duyệt thì dùng lại. Đừng chạy trên DB đang
 dùng để quay demo.
 

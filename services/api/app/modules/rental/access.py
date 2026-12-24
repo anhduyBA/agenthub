@@ -5,11 +5,11 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
 from ..ledger import RentalSnapshot
-from ..registry.versions import approved_version, version_owners
+from ..registry.versions import approved_version, version_owners, versions_of
 from ..review.store import ReviewError
 from .models import Rental
 
@@ -69,6 +69,13 @@ def rental_terms(db: Session, rental_ids: Iterable[UUID]) -> dict[UUID, RentalSn
         )
         for rental in rentals
     }
+
+
+def rentals_sold_by(developer_user_id: UUID) -> Select:
+    """Subquery id mọi rental trên agent của một developer."""
+    return select(Rental.id).where(
+        Rental.agent_version_id.in_(versions_of(developer_user_id))
+    )
 
 
 def cancel_charge_percent(db: Session, rental_id: UUID) -> int:

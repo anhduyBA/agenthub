@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Header
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -29,6 +29,14 @@ class RentalRequest(BaseModel):
     version_id: UUID
     plan_id: str = Field(max_length=64, pattern=r"^[a-z][a-z0-9_]*$")
     accept_disclosure: Literal[True]
+
+    @field_validator("accept_disclosure", mode="before")
+    @classmethod
+    def _explicit_consent(cls, value: Any) -> Any:
+        # Literal[True] nhận cả 1 và 1.0; đồng ý thì phải đúng là true.
+        if value is not True:
+            raise ValueError("accept_disclosure must be true")
+        return value
 
 
 class Price(BaseModel):
@@ -112,7 +120,8 @@ def _replay(rental: Rental, request_hash: str) -> RentalView:
         raise ReviewError(
             409, "idempotency_conflict", "Idempotency-Key reused with another request"
         )
-    return _view(rental)
+    # Gửi lại nhận đúng kết quả lúc tạo, kể cả khi rental đã hết hạn hay bị thu hồi.
+    return _view(rental).model_copy(update={"status": "active"})
 
 
 router = APIRouter(prefix="/v1/rentals", route_class=RentalRoute)

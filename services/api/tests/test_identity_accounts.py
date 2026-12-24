@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.modules.identity.models import LoginSession, User
 from app.modules.identity.passwords import hash_password, verify_password
-from app.modules.identity.seed import DEMO_ACCOUNTS, seed_accounts
+from app.modules.identity.seed import DEMO_ACCOUNTS, passwords_from, seed_accounts
 
 
 def test_password_hash_is_argon2id_and_verifies():
@@ -29,8 +29,21 @@ def test_broken_hash_is_rejected_without_error():
     assert not verify_password("not-a-hash", "12345")
 
 
+def shared(password):
+    return passwords_from({"AGENTHUB_SEED_PASSWORD": password})
+
+
+def test_seed_password_per_role(session):
+    environ = {"AGENTHUB_SEED_PASSWORD": "renter", "AGENTHUB_SEED_PASSWORD_ADMIN": "a1"}
+    seed_accounts(session, passwords_from(environ))
+    hashes = dict(session.execute(select(User.role, User.password_hash)).all())
+    assert verify_password(hashes["admin"], "a1")
+    assert not verify_password(hashes["admin"], "renter")
+    assert verify_password(hashes["end_user"], "renter")
+
+
 def test_seed_creates_one_account_per_role(session):
-    created = seed_accounts(session, "demo-password")
+    created = seed_accounts(session, shared("demo-password"))
     assert created == [email for email, _, _ in DEMO_ACCOUNTS]
     users = session.scalars(select(User).where(User.email.in_(created))).all()
     assert {user.role for user in users} == {"end_user", "developer", "admin"}
@@ -38,8 +51,8 @@ def test_seed_creates_one_account_per_role(session):
 
 
 def test_seed_again_keeps_existing_accounts_and_passwords(session):
-    seed_accounts(session, "first-password")
-    assert seed_accounts(session, "second-password") == []
+    seed_accounts(session, shared("first-password"))
+    assert seed_accounts(session, shared("second-password")) == []
     users = session.scalars(select(User).where(User.email.like("%@agenthub.local")))
     users = users.all()
     assert len(users) == len(DEMO_ACCOUNTS)
@@ -48,7 +61,7 @@ def test_seed_again_keeps_existing_accounts_and_passwords(session):
 
 def test_seed_requires_password(session):
     with pytest.raises(ValueError):
-        seed_accounts(session, "")
+        seed_accounts(session, shared(""))
     count = select(func.count()).select_from(User)
     assert session.scalar(count) == 0
 
