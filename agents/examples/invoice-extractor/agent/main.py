@@ -19,6 +19,8 @@ SYSTEM = (
     "Keys: vendor, invoice_number, date, currency, subtotal, tax, total, "
     "line_items (list of {description, quantity, amount}). "
     "Copy values exactly as written on the invoice; use null when a value is missing. "
+    "A count written next to an item, such as 'x 12' or '3箱', is its quantity: put the number "
+    "in quantity and leave it out of description. "
     "Do not compute or guess values that are not on the invoice."
 )
 

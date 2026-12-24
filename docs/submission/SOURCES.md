@@ -27,7 +27,8 @@ team's direction. The team sets the scope, takes the design decisions and accept
 
 | Model | Use | Where it runs | Licence |
 |---|---|---|---|
-| Qwen2.5 3B | Testing the two sample agents | Developer's own machine, through Ollama | [Qwen Research License](https://qwenlm.github.io/blog/qwen2.5-llm), unlike the Apache-2.0 sizes 1.5B and 7B. Used for testing only, not for paid tasks |
+| Qwen2.5 7B | Sample agents and planned demo | Developer's own machine, through Ollama | [Apache-2.0](https://qwenlm.github.io/blog/qwen2.5-llm) |
+| Qwen2.5 3B and 1.5B | Comparison tests only | Same | Qwen Research License (3B), Apache-2.0 (1.5B) |
 | Fixed test answers | Automated tests | No model call | Made by the team |
 
 AgentHub itself calls no model. Each developer chooses a model and must hold the right to use it

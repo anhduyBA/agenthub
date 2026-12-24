@@ -27,7 +27,7 @@ Bộ test trong container như Jenkins chạy: **398 passed, 5 skipped** (4 kị
 | Trọn luồng và kịch bản 1 qua HTTP, qua TLS bằng Caddy | `full_flow.py`, chạy trên một máy | PASS |
 | Nâng, hạ, nâng lại schema khi DB đã có dữ liệu từ bản mới nhất của Tân | Chạy tay | PASS |
 | Developer và người thuê ở hai mạng Docker tách biệt, chỉ gặp nhau qua TLS | `full_flow.py --remote-host`, chạy trên một máy | PASS |
-| Model thật trong luồng trên | Qwen2.5 3B qua Ollama, một hoá đơn mẫu | PASS |
+| Model thật trong luồng trên | Qwen2.5 3B qua TLS, 7B qua HTTP trên một máy, đều qua Ollama, một hoá đơn mẫu | PASS |
 | Pipeline Jenkins từ checkout tới deploy kèm Caddy | Jenkins LTS trong container, Docker daemon riêng | PASS |
 | 200 run, 20 máy cùng lúc, 50 luồng đọc catalog | Chạy tay trên laptop, máy giả lập: 200 thu đủ, 0 giao trùng, 0 lỗi 5xx | PASS |
 | Sao lưu, khôi phục, file hỏng, sổ cái lệch bị từ chối | `infra/backup.sh`, chạy tay trên Compose | PASS |
