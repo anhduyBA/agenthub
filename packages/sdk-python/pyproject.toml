@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agenthub-host"
+version = "0.1.0"
+description = "Developer Host runtime components for AgentHub"
+requires-python = ">=3.9"
+
+[tool.setuptools.packages.find]
+include = ["agenthub_host*"]
