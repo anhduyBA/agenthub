@@ -1,6 +1,25 @@
 name: agenthub
 
+x-api-environment: &api-environment
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+  POSTGRES_USER: ${POSTGRES_USER:-agenthub}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the environment file}
+  POSTGRES_DB: ${POSTGRES_DB:-agenthub}
+  REDIS_URL: redis://redis:6379/0
+  AGENTHUB_FEE_BPS: ${AGENTHUB_FEE_BPS:-1500}
+  CANCEL_CHARGE_PERCENT: ${CANCEL_CHARGE_PERCENT:-50}
+
 services:
+  # Nâng schema DB ứng dụng trước khi API nhận traffic. Lỗi thì API không khởi động.
+  migrate:
+    image: agenthub-api:local
+    pull_policy: never
+    command: ["alembic", "upgrade", "head"]
+    environment: *api-environment
+    depends_on:
+      postgres: {condition: service_healthy}
+
   api:
     build:
       # Gốc repo: API cần package services/review (validate_manifest) và packages/contracts.
@@ -8,15 +27,11 @@ services:
       dockerfile: services/api/Dockerfile
     image: agenthub-api:local
     restart: unless-stopped
-    environment:
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: "5432"
-      POSTGRES_USER: ${POSTGRES_USER:-agenthub}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the environment file}
-      POSTGRES_DB: ${POSTGRES_DB:-agenthub}
+    environment: *api-environment
     ports:
       - "${API_BIND_HOST:-0.0.0.0}:${API_PORT:-8000}:8000"
     depends_on:
+      migrate: {condition: service_completed_successfully}
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
       minio: {condition: service_healthy}

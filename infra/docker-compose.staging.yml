@@ -1,0 +1,19 @@
+# Staging công khai: thêm Caddy làm TLS cho https:// và wss://.
+# docker compose --env-file .env -f infra/docker-compose.yml -f infra/docker-compose.staging.yml up -d --build --wait
+services:
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    environment:
+      AGENTHUB_DOMAIN: ${AGENTHUB_DOMAIN:?Set AGENTHUB_DOMAIN to the staging host name}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+    depends_on:
+      api: {condition: service_healthy}
+
+volumes:
+  caddydata:

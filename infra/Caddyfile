@@ -1,0 +1,4 @@
+{$AGENTHUB_DOMAIN} {
+	# Caddy tự chuyển tiếp WebSocket và không đệm text/event-stream.
+	reverse_proxy api:8000
+}

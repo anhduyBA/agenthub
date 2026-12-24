@@ -8,3 +8,10 @@
 docs/*.docx
 apps/
 infra/jenkins/
+
+# Venv và tài liệu cục bộ không thuộc repo.
+.venv*
+**/.venv*
+docs (*)/
+**/build/
+**/*.egg-info/

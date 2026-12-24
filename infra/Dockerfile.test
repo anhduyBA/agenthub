@@ -13,7 +13,8 @@ COPY services/api/requirements.txt ./services/api/requirements.txt
 COPY packages/contracts ./packages/contracts
 COPY scripts/e2e/requirements.txt ./scripts/e2e/requirements.txt
 COPY services/review ./services/review
-RUN pip install --no-cache-dir -r requirements-dev.txt -r scripts/e2e/requirements.txt ./services/review
+COPY packages/sdk-python ./packages/sdk-python
+RUN pip install --no-cache-dir -r requirements-dev.txt -r scripts/e2e/requirements.txt ./services/review ./packages/sdk-python
 
 COPY . .
 

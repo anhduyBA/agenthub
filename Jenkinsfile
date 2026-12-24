@@ -65,7 +65,7 @@ pipeline {
                     sh '''
                         set -eu
                         docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml up -d --wait --wait-timeout 180 api
-                        docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml exec -T api python -c "import urllib.request; assert urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5).status == 200"
+                        docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml exec -T api python -c "import urllib.request; assert urllib.request.urlopen('http://127.0.0.1:8000/v1/agents', timeout=5).status == 200"
                         docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml ps
                     '''
                 }

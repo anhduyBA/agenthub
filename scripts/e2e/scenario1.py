@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import ssl
 import time
 from collections import Counter
 from dataclasses import dataclass
@@ -138,6 +139,7 @@ def exercise(settings):
         headers={"Authorization": "Bearer " + settings.renter_token},
         timeout=5,
         trust_env=False,
+        verify=ssl.create_default_context(),  # Nhận SSL_CERT_FILE như websockets.
     ) as api:
 
         def get(path):

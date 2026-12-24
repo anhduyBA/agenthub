@@ -1,0 +1,174 @@
+"""Trọn luồng vòng loại trên API đang chạy: đăng agent -> duyệt -> ghép máy -> thuê -> chạy.
+
+Cần 3 tài khoản demo đã seed và biến AGENTHUB_SEED_PASSWORD. Agent chạy thật trên máy này
+qua adapter local process. Đặt AGENTHUB_FAKE_MODEL=1 để không gọi model thật.
+
+    python -m scripts.e2e.full_flow --base-url http://127.0.0.1:8000
+"""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from uuid import uuid4
+
+import httpx
+
+from agenthub_review import load_manifest
+
+from .demo_host import AGENT, EXAMPLES, check_url
+from .scenario1 import ROOT, RUN, Settings, exercise, require
+
+INVOICE = """Harbour Print Ltd
+INVOICE No: INV-2041
+Date: 2026-12-02
+Business cards x 500   HK$450.00
+A2 posters x 20   HK$800.00
+TOTAL HK$1,250.00"""
+
+
+class Client:
+    def __init__(self, base_url: str, email: str, password: str):
+        self.http = httpx.Client(base_url=base_url + "/v1/", timeout=20)
+        session = self.post("auth/login", {"email": email, "password": password})
+        self.token = session["access_token"]
+        self.http.headers["Authorization"] = f"Bearer {self.token}"
+
+    def post(self, path: str, body: dict, key: str | None = None, ok=True):
+        response = self.http.post(
+            path, json=body, headers={"Idempotency-Key": key or str(uuid4())}
+        )
+        if ok:
+            require(response.is_success, f"{path}: {response.status_code}")
+            return response.json()
+        return response
+
+    def get(self, path: str):
+        response = self.http.get(path)
+        require(response.is_success, f"{path}: {response.status_code}")
+        return response.json()
+
+
+def listing(client: Client, digest: str) -> dict | None:
+    return next((a for a in client.get("agents") if a["digest"] == digest), None)
+
+
+def publish(developer: Client, admin: Client, manifest: dict, digest: str) -> dict:
+    found = listing(developer, digest)
+    if found is not None:
+        print("agent already approved, reusing it")
+        return found
+    slug = manifest["metadata"]["slug"]
+    agent = developer.post("agents", {"slug": slug})
+    version = developer.post(f"agents/{agent['agent_id']}/versions", manifest)
+    require(version["digest"] == digest, "Server computed another digest")
+    require(listing(developer, digest) is None, "Pending version is public")
+    admin.post(
+        f"admin/versions/{version['version_id']}/review",
+        {"decision": "approved", "reason": "Checked schema and disclosure"},
+    )
+    found = listing(developer, digest)
+    require(found is not None, "Approved version is missing from the catalog")
+    print(f"published agent_id={agent['agent_id']} digest={digest}")
+    return found
+
+
+def wait_online(client: Client, digest: str, expected: bool, seconds=20) -> None:
+    until = time.monotonic() + seconds
+    while listing(client, digest)["online"] is not expected:
+        require(time.monotonic() < until, f"Listing never became online={expected}")
+        time.sleep(0.2)
+
+
+def follow(renter: Client, run_id: str) -> list[dict]:
+    seen = []
+    with renter.http.stream("GET", f"runs/{run_id}/events", timeout=90) as response:
+        for line in response.iter_lines():
+            if line.startswith("data: "):
+                seen.append(json.loads(line[6:]))
+                RUN.validate(seen[-1])
+                print(f"run_id={run_id} state={seen[-1]['state']}")
+    return seen
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--base-url", required=True, type=check_url)
+    base_url = parser.parse_args().base_url
+    password = os.environ["AGENTHUB_SEED_PASSWORD"]
+    renter, developer, admin = (
+        Client(base_url, f"{name}@agenthub.local", password)
+        for name in ("enduser", "developer", "admin")
+    )
+    manifest, digest = load_manifest(EXAMPLES / AGENT / "agenthub.yaml")
+    agent = publish(developer, admin, manifest, digest)
+
+    code = developer.post("hosts/pairing-codes", {})["pairing_code"]
+    with tempfile.TemporaryDirectory() as folder:
+        state = Path(folder) / "host.json"
+        host = [sys.executable, "-m", "scripts.e2e.demo_host"]
+        where = ["--base-url", base_url, "--state", str(state)]
+        subprocess.run([*host, "pair", *where, "--code", code], cwd=ROOT, check=True)
+        device = json.loads(state.read_text(encoding="utf8"))
+        serving = subprocess.Popen([*host, "serve", *where], cwd=ROOT)
+        try:
+            wait_online(renter, digest, True)
+            rental = renter.post(
+                "rentals",
+                {
+                    "version_id": agent["version_id"],
+                    "plan_id": agent["price"]["id"],
+                    "accept_disclosure": True,
+                },
+            )
+            before = developer.get("earnings")
+            key = str(uuid4())
+            body = {"rental_id": rental["rental_id"], "input": {"text": INVOICE}}
+            run = renter.post("runs", body, key)
+            events = follow(renter, run["run_id"])
+            final = events[-1]
+            require(final["state"] == "succeeded", f"Run ended {final}")
+            require(final["output"]["invoice_number"] == "INV-2041", "Wrong invoice")
+            require(final["output"]["total"] == 1250, "Wrong total")
+            require(renter.post("runs", body, key) == run, "Replay changed the outcome")
+            kinds = [e["kind"] for e in renter.get(f"ledger?run_id={run['run_id']}")]
+            require(kinds == ["hold", "capture"], f"Unexpected journal {kinds}")
+
+            def share(rows):
+                return sum(row["developer_share_minor"] for row in rows)
+
+            gained = share(developer.get("earnings")) - share(before)
+            require(gained == 425, f"Developer earned {gained}, expected 425")
+            print(f"run_id={run['run_id']} PASS paid 500, developer 425, platform 75")
+        finally:
+            serving.terminate()
+            serving.wait(10)
+        wait_online(renter, digest, False)
+
+        # Kịch bản bắt buộc số 1 trên relay thật, dùng lại đúng máy vừa ghép.
+        exercise(
+            Settings(
+                base_url,
+                rental["rental_id"],
+                device["host_id"],
+                renter.token,
+                device["device_token"],
+            )
+        )
+        revoked = developer.post(f"hosts/{device['host_id']}/revoke", {})
+        require(revoked["online"] is False, "Host still online after revoke")
+        rejected = subprocess.run(
+            [*host, "serve", *where], cwd=ROOT, capture_output=True, timeout=30
+        )
+        require(rejected.returncode != 0, "Revoked device can still connect")
+        require(b"403" in rejected.stderr, "Expected HTTP 403 for a revoked device")
+        print(f"host_id={device['host_id']} PASS revoked device rejected")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
