@@ -22,6 +22,8 @@ class RunnableRental:
     digest: str
     # inputSchema của đúng version đã chốt, để kiểm tra input trước khi giữ tiền.
     input_schema: dict[str, Any]
+    timeout_seconds: int
+    max_concurrent_runs: int
 
 
 def rental_for_run(
@@ -47,6 +49,8 @@ def rental_for_run(
         ),
         digest=rental.agent_version_digest,
         input_schema=version.input_schema,
+        timeout_seconds=version.timeout_seconds,
+        max_concurrent_runs=version.max_concurrent_runs,
     )
 
 
@@ -65,3 +69,10 @@ def rental_terms(db: Session, rental_ids: Iterable[UUID]) -> dict[UUID, RentalSn
         )
         for rental in rentals
     }
+
+
+def cancel_charge_percent(db: Session, rental_id: UUID) -> int:
+    """Phần trăm giá thu khi huỷ sau lúc máy đã nhận task (BR-21), chốt lúc thuê."""
+    return db.scalars(
+        select(Rental.cancel_charge_percent).where(Rental.id == rental_id)
+    ).one()

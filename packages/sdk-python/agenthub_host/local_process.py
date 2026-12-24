@@ -34,19 +34,34 @@ def _prepare(request: LocalRunRequest) -> bytes:
         raise ValueError("run_id must be a non-empty string")
     if not isinstance(request.command, (list, tuple)) or not request.command:
         raise ValueError("command must be a non-empty argv list")
-    if any(not isinstance(arg, str) or not arg or "\x00" in arg for arg in request.command):
+    if any(
+        not isinstance(arg, str) or not arg or "\x00" in arg for arg in request.command
+    ):
         raise ValueError("each command argument must be a non-empty string without NUL")
     if not Path(request.agent_dir).is_dir():
         raise ValueError("agent_dir must be an existing directory")
     if not isinstance(request.input, dict):
         raise ValueError("input must be a JSON object")
-    if not isinstance(request.timeout_seconds, (int, float)) or not math.isfinite(request.timeout_seconds) or request.timeout_seconds <= 0:
+    if (
+        not isinstance(request.timeout_seconds, (int, float))
+        or not math.isfinite(request.timeout_seconds)
+        or request.timeout_seconds <= 0
+    ):
         raise ValueError("timeout_seconds must be positive and finite")
     for key, value in request.environment.items():
-        if not isinstance(key, str) or not key or "=" in key or "\x00" in key or not isinstance(value, str) or "\x00" in value:
+        if (
+            not isinstance(key, str)
+            or not key
+            or "=" in key
+            or "\x00" in key
+            or not isinstance(value, str)
+            or "\x00" in value
+        ):
             raise ValueError("environment must contain valid string keys and values")
     try:
-        return json.dumps(request.input, ensure_ascii=False, allow_nan=False).encode("utf-8")
+        return json.dumps(request.input, ensure_ascii=False, allow_nan=False).encode(
+            "utf-8"
+        )
     except (TypeError, ValueError) as exc:
         raise ValueError("input must be JSON serializable") from exc
 
@@ -54,15 +69,21 @@ def _prepare(request: LocalRunRequest) -> bytes:
 def _environment(request: LocalRunRequest, work_dir: Path) -> dict[str, str]:
     # The developer opts in to agent credentials through request.environment.
     # Do not silently give the agent every variable held by the Host process.
-    env = {key: os.environ[key] for key in ("PATH", "SYSTEMROOT", "WINDIR") if key in os.environ}
+    env = {
+        key: os.environ[key]
+        for key in ("PATH", "SYSTEMROOT", "WINDIR")
+        if key in os.environ
+    }
     env.update(request.environment)
-    env.update({
-        "AGENTHUB_RUN_ID": request.run_id,
-        "AGENTHUB_WORK_DIR": str(work_dir),
-        "TMPDIR": str(work_dir),
-        "TMP": str(work_dir),
-        "TEMP": str(work_dir),
-    })
+    env.update(
+        {
+            "AGENTHUB_RUN_ID": request.run_id,
+            "AGENTHUB_WORK_DIR": str(work_dir),
+            "TMPDIR": str(work_dir),
+            "TMP": str(work_dir),
+            "TEMP": str(work_dir),
+        }
+    )
     return env
 
 
@@ -80,9 +101,15 @@ def _reject_nonfinite(value: str) -> None:
 class LocalRunHandle:
     """Thread-safe handle for one already-started local run."""
 
-    def __init__(self, request: LocalRunRequest, process: Optional[subprocess.Popen],
-                 temp_dir: Optional[tempfile.TemporaryDirectory], started: float,
-                 payload: bytes = b"", result: Optional[LocalRunResult] = None):
+    def __init__(
+        self,
+        request: LocalRunRequest,
+        process: Optional[subprocess.Popen],
+        temp_dir: Optional[tempfile.TemporaryDirectory],
+        started: float,
+        payload: bytes = b"",
+        result: Optional[LocalRunResult] = None,
+    ):
         self._request = request
         self._process = process
         self._temp_dir = temp_dir
@@ -95,8 +122,12 @@ class LocalRunHandle:
         if result is not None:
             self._done.set()
         else:
-            threading.Thread(target=self._run, name="agenthub-run-wait", daemon=True).start()
-            threading.Thread(target=self._watch_output, name="agenthub-run-output", daemon=True).start()
+            threading.Thread(
+                target=self._run, name="agenthub-run-wait", daemon=True
+            ).start()
+            threading.Thread(
+                target=self._watch_output, name="agenthub-run-output", daemon=True
+            ).start()
 
     def wait(self, timeout: Optional[float] = None) -> LocalRunResult:
         """Wait for the final result; a caller timeout does not cancel the run."""
@@ -111,7 +142,12 @@ class LocalRunHandle:
 
     def _stop(self, reason: str) -> None:
         with self._lock:
-            if self._done.is_set() or self._reason is not None or self._process is None or self._process.poll() is not None:
+            if (
+                self._done.is_set()
+                or self._reason is not None
+                or self._process is None
+                or self._process.poll() is not None
+            ):
                 return
             self._reason = reason
             process = self._process
@@ -119,8 +155,11 @@ class LocalRunHandle:
         if os.name == "nt":
             # taskkill /T includes descendants; CREATE_NEW_PROCESS_GROUP alone does not.
             try:
-                subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
-                               capture_output=True, check=False)
+                subprocess.run(
+                    ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                    capture_output=True,
+                    check=False,
+                )
             except OSError:
                 if process.poll() is None:
                     try:
@@ -167,7 +206,9 @@ class LocalRunHandle:
         work_dir = Path(self._temp_dir.name)
         try:
             try:
-                process.communicate(input=self._payload, timeout=self._request.timeout_seconds)
+                process.communicate(
+                    input=self._payload, timeout=self._request.timeout_seconds
+                )
             except subprocess.TimeoutExpired:
                 self._stop("timed_out")
                 process.communicate()
@@ -190,9 +231,15 @@ class LocalRunHandle:
             status = "failed"
             if reason in ("cancelled", "timed_out"):
                 status, error_code = reason, reason
-            elif reason == "output_too_large" or stdout_path.stat().st_size > MAX_STDOUT_BYTES:
+            elif (
+                reason == "output_too_large"
+                or stdout_path.stat().st_size > MAX_STDOUT_BYTES
+            ):
                 error_code = "output_too_large"
-            elif reason == "stderr_too_large" or (work_dir / "stderr").stat().st_size > MAX_STDERR_BYTES:
+            elif (
+                reason == "stderr_too_large"
+                or (work_dir / "stderr").stat().st_size > MAX_STDERR_BYTES
+            ):
                 error_code = "stderr_too_large"
             elif exit_code != 0:
                 error_code = "nonzero_exit"
@@ -208,21 +255,45 @@ class LocalRunHandle:
                     status = "succeeded"
                 except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
                     error_code = "invalid_output"
-            result = LocalRunResult(self._request.run_id, status, output, error_code,
-                                    exit_code, int((time.monotonic() - self._started) * 1000), stderr)
+            result = LocalRunResult(
+                self._request.run_id,
+                status,
+                output,
+                error_code,
+                exit_code,
+                int((time.monotonic() - self._started) * 1000),
+                stderr,
+            )
         except Exception:
-            logger.exception("Local agent execution failed for run_id=%s", self._request.run_id)
-            result = LocalRunResult(self._request.run_id, "failed", None, "adapter_error",
-                                    process.poll(), int((time.monotonic() - self._started) * 1000), "")
+            logger.exception(
+                "Local agent execution failed for run_id=%s", self._request.run_id
+            )
+            result = LocalRunResult(
+                self._request.run_id,
+                "failed",
+                None,
+                "adapter_error",
+                process.poll(),
+                int((time.monotonic() - self._started) * 1000),
+                "",
+            )
         finally:
             try:
                 self._temp_dir.cleanup()
             except OSError:
-                logger.exception("Could not remove temporary files for run_id=%s", self._request.run_id)
+                logger.exception(
+                    "Could not remove temporary files for run_id=%s",
+                    self._request.run_id,
+                )
         self._result = result
         self._done.set()
-        logger.info("Local run finished run_id=%s status=%s error_code=%s duration_ms=%d",
-                    result.run_id, result.status, result.error_code, result.duration_ms)
+        logger.info(
+            "Local run finished run_id=%s status=%s error_code=%s duration_ms=%d",
+            result.run_id,
+            result.status,
+            result.error_code,
+            result.duration_ms,
+        )
 
 
 class LocalProcessAdapter:
@@ -234,17 +305,33 @@ class LocalProcessAdapter:
         temp_dir = tempfile.TemporaryDirectory(prefix="agenthub-run-")
         work_dir = Path(temp_dir.name)
         try:
-            with (work_dir / "stdout").open("wb") as stdout, (work_dir / "stderr").open("wb") as stderr:
+            with (
+                (work_dir / "stdout").open("wb") as stdout,
+                (work_dir / "stderr").open("wb") as stderr,
+            ):
                 process = subprocess.Popen(
-                    list(request.command), stdin=subprocess.PIPE, stdout=stdout, stderr=stderr,
-                    cwd=request.agent_dir, env=_environment(request, work_dir),
+                    list(request.command),
+                    stdin=subprocess.PIPE,
+                    stdout=stdout,
+                    stderr=stderr,
+                    cwd=request.agent_dir,
+                    env=_environment(request, work_dir),
                     start_new_session=(os.name != "nt"),
-                    creationflags=(subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0),
+                    creationflags=(
+                        subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
+                    ),
                 )
         except OSError:
             temp_dir.cleanup()
             logger.warning("Could not start local agent run_id=%s", request.run_id)
-            result = LocalRunResult(request.run_id, "failed", None, "spawn_failed", None,
-                                    int((time.monotonic() - started) * 1000), "")
+            result = LocalRunResult(
+                request.run_id,
+                "failed",
+                None,
+                "spawn_failed",
+                None,
+                int((time.monotonic() - started) * 1000),
+                "",
+            )
             return LocalRunHandle(request, None, None, started, result=result)
         return LocalRunHandle(request, process, temp_dir, started, payload=payload)

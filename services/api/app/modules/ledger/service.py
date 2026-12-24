@@ -31,16 +31,22 @@ class Ledger:
             raise LedgerConflict("Run has no hold")
         return journal[0].rental
 
-    def capture(self, run_id: UUID) -> Entry:
+    def capture(self, run_id: UUID, percent: int = 100) -> Entry:
+        """Thu `percent`% giá đã giữ và trả phần còn lại cho người thuê (BR-21)."""
+        if type(percent) is not int or not 1 <= percent <= 100:
+            raise ValueError("percent must be an integer in 1..100")
         rental = self._held_terms(run_id)
-        gross = rental.amount_minor
+        # Làm tròn half-up một lần; tối thiểu 1 để không sinh bút toán thu bằng 0.
+        gross = max(1, (rental.amount_minor * percent + 50) // 100)
         # Protocol v1: round the platform fee half up once. Developer gets the rest.
         fee = (gross * rental.fee_bps + 5_000) // 10_000
-        postings = [Posting("reserved", "debit", gross)]
+        postings = [Posting("reserved", "debit", rental.amount_minor)]
         if gross > fee:
             postings.append(Posting("developer", "credit", gross - fee))
         if fee:
             postings.append(Posting("platform", "credit", fee))
+        if rental.amount_minor > gross:
+            postings.append(Posting("payer", "credit", rental.amount_minor - gross))
         return self._post(Entry(run_id, rental, "capture", tuple(postings)))
 
     def release(self, run_id: UUID, reason: str) -> Entry:
@@ -85,13 +91,22 @@ class Ledger:
                         posting.amount_minor
                     )
         return [
-            Earnings(currency, sums["reserved"], sums["platform"], sums["developer"])
+            Earnings(
+                currency,
+                sums["platform"] + sums["developer"],
+                sums["platform"],
+                sums["developer"],
+            )
             for currency, sums in sorted(totals.items())
         ]
 
 
 def on_run_state(
-    ledger: Ledger, run_id: UUID, state: str, rental: RentalSnapshot | None = None
+    ledger: Ledger,
+    run_id: UUID,
+    state: str,
+    rental: RentalSnapshot | None = None,
+    cancel_charge_percent: int = 0,
 ) -> Entry | None:
     """Run API validates the transition, lease and successful output before calling."""
     if state == "created":
@@ -102,6 +117,8 @@ def on_run_state(
         return None
     if state == "succeeded":
         return ledger.capture(run_id)
+    if state == "cancelled" and cancel_charge_percent:
+        return ledger.capture(run_id, cancel_charge_percent)
     if state in ("failed", "unavailable", "cancelled", "timed_out", "interrupted"):
         return ledger.release(run_id, state)
     raise ValueError("Unknown run state")

@@ -10,9 +10,11 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Identity,
     String,
     UniqueConstraint,
     Uuid,
@@ -77,7 +79,9 @@ class AgentVersion(Base):
     # Chỉ version "approved" mới được hiển thị và thuê; kiểm tra ở API.
     status: Mapped[str] = mapped_column(String(16), server_default="pending")
     idempotency_key: Mapped[uuid.UUID] = mapped_column(Uuid)
-    # Thứ tự nộp: catalog hiện version được duyệt nộp sau cùng.
+    # Thứ tự nộp do DB cấp: catalog hiện version được duyệt nộp sau cùng. Không dùng
+    # created_at vì now() bằng nhau cho mọi dòng trong một transaction.
+    submission_no: Mapped[int] = mapped_column(BigInteger, Identity(always=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

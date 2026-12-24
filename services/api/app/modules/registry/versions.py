@@ -23,6 +23,8 @@ class ApprovedVersion:
     # Scope của mọi connector; người thuê đồng ý toàn bộ khi chấp nhận disclosure.
     scopes: list[str]
     input_schema: dict[str, Any]
+    timeout_seconds: int
+    max_concurrent_runs: int
 
 
 def approved_version(db: Session, version_id: uuid.UUID) -> ApprovedVersion | None:
@@ -44,6 +46,8 @@ def approved_version(db: Session, version_id: uuid.UUID) -> ApprovedVersion | No
         disclosures=spec["disclosures"],
         scopes=[scope for c in spec["connectors"] for scope in c["scopes"]],
         input_schema=spec["inputSchema"],
+        timeout_seconds=spec["execution"]["timeoutSeconds"],
+        max_concurrent_runs=spec["execution"]["maxConcurrentRuns"],
     )
 
 
@@ -57,3 +61,28 @@ def version_owners(
         .where(AgentVersion.id.in_(set(version_ids)))
     )
     return dict(rows.all())
+
+
+def output_schema(db: Session, digest: str) -> dict[str, Any]:
+    """outputSchema của version đã ghim, kể cả khi version không còn được duyệt."""
+    manifest = db.scalars(
+        select(AgentVersion.manifest).where(AgentVersion.digest == digest).limit(1)
+    ).one()
+    return manifest["spec"]["outputSchema"]
+
+
+def servable_digests(
+    db: Session, developer_user_id: uuid.UUID, digests: Iterable[str]
+) -> frozenset[str]:
+    """Các digest host quảng bá mà đúng là version đã duyệt của chủ máy."""
+    return frozenset(
+        db.scalars(
+            select(AgentVersion.digest)
+            .join(Agent, Agent.id == AgentVersion.agent_id)
+            .where(
+                Agent.developer_user_id == developer_user_id,
+                AgentVersion.status == "approved",
+                AgentVersion.digest.in_(set(digests)),
+            )
+        )
+    )

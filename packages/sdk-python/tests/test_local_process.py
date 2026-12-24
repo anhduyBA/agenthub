@@ -12,7 +12,9 @@ FIXTURE = Path(__file__).parent / "fixtures" / "agent.py"
 ADAPTER = LocalProcessAdapter()
 
 
-def request(mode="echo", *, run_id="run-1", timeout=3, value="xin chào", command=None, env=None):
+def request(
+    mode="echo", *, run_id="run-1", timeout=3, value="xin chào", command=None, env=None
+):
     return LocalRunRequest(
         run_id=run_id,
         command=command or [sys.executable, str(FIXTURE)],
@@ -63,7 +65,9 @@ class LocalProcessTests(unittest.TestCase):
                 self.assertIsNone(result.output)
 
     def test_spawn_failure(self):
-        result = ADAPTER.start(request(command=[str(FIXTURE.parent / "missing-executable")])).wait()
+        result = ADAPTER.start(
+            request(command=[str(FIXTURE.parent / "missing-executable")])
+        ).wait()
         self.assertEqual(result.status, "failed")
         self.assertEqual(result.error_code, "spawn_failed")
         self.assertIsNone(result.exit_code)
@@ -142,7 +146,9 @@ class LocalProcessTests(unittest.TestCase):
     def test_input_validation_and_no_shell_interpretation(self):
         with tempfile.TemporaryDirectory() as external:
             marker = Path(external) / "should-not-exist"
-            safe = request(command=[sys.executable, str(FIXTURE), "$(touch " + str(marker) + ")"])
+            safe = request(
+                command=[sys.executable, str(FIXTURE), "$(touch " + str(marker) + ")"]
+            )
             self.assertEqual(ADAPTER.start(safe).wait(5).status, "succeeded")
             self.assertFalse(marker.exists())
         previous_secret = os.environ.get("DEV_TEST_SECRET")
@@ -155,8 +161,11 @@ class LocalProcessTests(unittest.TestCase):
             else:
                 os.environ["DEV_TEST_SECRET"] = previous_secret
         for changed in [
-            {"run_id": ""}, {"command": []}, {"input": []},
-            {"timeout_seconds": 0}, {"environment": {"BAD=KEY": "x"}},
+            {"run_id": ""},
+            {"command": []},
+            {"input": []},
+            {"timeout_seconds": 0},
+            {"environment": {"BAD=KEY": "x"}},
         ]:
             with self.subTest(changed=changed):
                 values = {**request().__dict__, **changed}

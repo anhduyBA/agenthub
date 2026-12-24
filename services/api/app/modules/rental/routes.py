@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from ... import settings
 from ...db import get_db
 from ..ledger import configured_fee_bps
 from ..registry.versions import approved_version
@@ -44,6 +45,7 @@ class RentalView(BaseModel):
     digest: str
     price: Price
     fee_bps: int
+    cancel_charge_percent: int
     disclosures: dict[str, Any]
     scopes: list[str]
     payment_status: Literal["simulated", "authorized", "declined"]
@@ -90,6 +92,7 @@ def _view(rental: Rental) -> RentalView:
             amountMinor=rental.price_amount_minor,
         ),
         fee_bps=rental.fee_bps,
+        cancel_charge_percent=rental.cancel_charge_percent,
         disclosures=rental.disclosures,
         scopes=rental.scopes,
         payment_status=rental.payment_status,
@@ -148,6 +151,7 @@ def create_rental(
         price_amount_minor=plan["amountMinor"],
         currency=plan["currency"],
         fee_bps=configured_fee_bps(),
+        cancel_charge_percent=settings.CANCEL_CHARGE_PERCENT,
         disclosures=version.disclosures,
         scopes=version.scopes,
         status="active",

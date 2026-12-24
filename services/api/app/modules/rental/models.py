@@ -51,6 +51,10 @@ class Rental(Base):
         CheckConstraint("currency ~ '^[A-Z]{3}$'", name="currency_format"),
         CheckConstraint("fee_bps BETWEEN 0 AND 10000", name="fee_bps_range"),
         CheckConstraint(
+            "cancel_charge_percent BETWEEN 0 AND 100",
+            name="cancel_charge_percent_range",
+        ),
+        CheckConstraint(
             "jsonb_typeof(disclosures) = 'object'", name="disclosures_object"
         ),
         CheckConstraint("jsonb_typeof(scopes) = 'array'", name="scopes_array"),
@@ -78,6 +82,8 @@ class Rental(Base):
     currency: Mapped[str] = mapped_column(String(3))
     # Phí sàn theo basis point: 1500 = 15%. Lấy từ configured_fee_bps() lúc thuê.
     fee_bps: Mapped[int] = mapped_column(Integer)
+    # BR-21: phần trăm giá thu khi huỷ sau lúc máy developer đã nhận task.
+    cancel_charge_percent: Mapped[int] = mapped_column(Integer, server_default="50")
     disclosures: Mapped[dict[str, Any]] = mapped_column(JSONB)
     scopes: Mapped[list[str]] = mapped_column(JSONB)
     status: Mapped[str] = mapped_column(String(16), server_default="active")

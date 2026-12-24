@@ -22,7 +22,11 @@ timestamps and UUIDs. New permission, pricing or wire semantics require a new ve
   and a separate stable dispatch idempotency_key. Never trust IDs supplied by an agent.
 * Validate rental owner, active status, approved version, quota and input before
   reserving funds. Simulate a hold with balanced debit/credit entries on creation.
-  On validated success capture once. For all other terminal states release once.
+  On validated success capture once. For all other terminal states release once,
+  except cancellation after the host accepted, which captures
+  round_half_up(amountMinor × cancel_charge_percent / 100) and returns the rest to
+  the payer in the same entry (BR-21, default 50, pinned on the rental). The fee
+  applies to the captured amount only.
   Use one transaction or a durable idempotent outbox keyed by run_id. Gross is
   amountMinor. Fee = round_half_up(gross × fee_bps / 10000), default 1500 bps.
   Developer gets gross minus fee and provider fee (zero in demo). Example USD 500
@@ -30,12 +34,18 @@ timestamps and UUIDs. New permission, pricing or wire semantics require a new ve
 
 ## Session and ordering
 
-Exchange a short-lived one-use pairing code for a device bearer. Connect outbound
+The developer creates a one-use pairing code (POST /v1/hosts/pairing-codes, 10
+minutes, at most 5 active), and the host exchanges it for a device bearer. Connect outbound
 to `wss://<relay>/v1/hosts/session` with Authorization header. Never put tokens
 in URLs. Revocation closes the session. Host sends host.hello with its assigned
 host_id and digests, then host.heartbeat every 15 seconds. After three missed beats
 (45 seconds), mark offline. A closed connection goes offline immediately. Reconnect
 with a fresh hello. Check device ownership of every advertised version.
+Send host.hello within 10 seconds. Digests that are not approved versions of the
+device owner are ignored and reported with an error frame. One session per device:
+a new one replaces the old. Close codes: 4403 revoked, 4408 hello or heartbeats
+missing, 4409 replaced, 1008 bad hello or binary frame, 1009 frame too large.
+A rejected upgrade returns HTTP 401 unauthorized or 403 device_revoked.
 
 See [frame schema](../packages/contracts/run-message.v1.schema.json). All frames
 carry v=1, type, event_id, run_id (null for session messages), seq and sent_at.
@@ -44,7 +54,7 @@ per run across reconnects, separate session counter for null run_id. Each sender
 persists the last accepted sequence and event IDs. On exact duplicate return the
 prior ACK without replaying effects. Reject conflicting or stale events with
 invalid_sequence. Never acknowledge ACKs. Relay persists a separate increasing
-SSE event ID per run, replays after Last-Event-ID and checks renter/admin on resume.
+SSE event ID per run, replays after Last-Event-ID and checks the renter on resume.
 Error frames report a shared code and sanitized message and never authorize work.
 
 ## Dispatch and races
@@ -71,7 +81,8 @@ Error frames report a shared code and sanitized message and never authorize work
 [State graph](../packages/contracts/run-state.v1.schema.json) is authoritative.
 Normal path is created → offered → accepted → running → succeeded or failed.
 No eligible host, reject, disconnect before ACK or offer expiry → unavailable.
-Hold failure → failed. Cancel → cancelled. After acceptance, deadline → timed_out
+Hold failure → failed. A busy host also means unavailable (offer_rejected), with no
+queue. Cancel → cancelled. After acceptance, deadline → timed_out
 and session loss → interrupted (stop clock, fence lease, release in this demo).
 Terminal states are immutable. Record one transition and one settlement outcome.
 Presence is independent of the terminal state.

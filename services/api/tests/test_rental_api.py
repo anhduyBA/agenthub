@@ -416,7 +416,11 @@ def test_rental_on_unapproved_version_cannot_start_runs(session, users, versions
 
 def test_ledger_api_reads_postgres(client, session, users, versions, rented):
     runnable = rental_for_run(session, rented, users["alice"].id)
-    run = Run(rental_id=rented, idempotency_key=str(uuid4()))
+    run = Run(
+        rental_id=rented,
+        renter_user_id=users["alice"].id,
+        idempotency_key=str(uuid4()),
+    )
     session.add(run)
     session.flush()
     ledger = Ledger(SqlRepository(session))

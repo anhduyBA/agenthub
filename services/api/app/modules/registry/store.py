@@ -15,6 +15,7 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from ..host.presence import online_digests
 from ..identity.directory import display_names
 from ..review.store import Decision, Review, ReviewError
 from .models import Agent, AgentVersion, VersionReview
@@ -33,7 +34,7 @@ class SqlReviewStore:
         versions = self._db.scalars(
             select(AgentVersion)
             .where(AgentVersion.status == "pending")
-            .order_by(AgentVersion.created_at, AgentVersion.id)
+            .order_by(AgentVersion.submission_no)
         )
         return [
             {
@@ -95,16 +96,21 @@ class SqlReviewStore:
             .where(AgentVersion.status == "approved")
             .order_by(
                 AgentVersion.agent_id,
-                AgentVersion.created_at.desc(),
-                AgentVersion.id.desc(),
+                AgentVersion.submission_no.desc(),
             )
             .ext(distinct_on(AgentVersion.agent_id))
         ).all()
         authors = display_names(
             self._db, {agent.developer_user_id for _, agent in rows}
         )
+        online = online_digests(version.digest for version, _ in rows)
         return {
-            agent.id: _listing(version, agent, authors[agent.developer_user_id])
+            agent.id: _listing(
+                version,
+                agent,
+                authors[agent.developer_user_id],
+                version.digest in online,
+            )
             for version, agent in rows
         }
 
@@ -134,7 +140,9 @@ def _review(row: VersionReview) -> Review:
     )
 
 
-def _listing(version: AgentVersion, agent: Agent, author: str) -> dict[str, Any]:
+def _listing(
+    version: AgentVersion, agent: Agent, author: str, online: bool
+) -> dict[str, Any]:
     meta, spec = version.manifest["metadata"], version.manifest["spec"]
     return {
         "agent_id": agent.id,
@@ -147,7 +155,6 @@ def _listing(version: AgentVersion, agent: Agent, author: str) -> dict[str, Any]
         "price": spec["pricingPlans"][0],
         "disclosures": spec["disclosures"],
         "scopes": [scope for c in spec["connectors"] for scope in c["scopes"]],
-        # Trạng thái online lấy từ relay của Châu; chưa có thì báo offline.
-        "online": False,
+        "online": online,
         "refund_policy": REFUND_POLICY,
     }

@@ -19,7 +19,7 @@ def setting(name: str, default: str) -> str:
 def test_postgres_vector_distance():
     with psycopg.connect(
         host=setting("POSTGRES_HOST", "127.0.0.1"),
-        port=5432,
+        port=int(setting("POSTGRES_PORT", "5432")),
         user=setting("POSTGRES_USER", "agenthub"),
         password=setting("POSTGRES_PASSWORD", "change-me"),
         dbname=setting("POSTGRES_DB", "agenthub"),

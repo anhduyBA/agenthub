@@ -68,6 +68,43 @@ paths:
                 display_name: Linh
         default:
           $ref: '#/components/responses/Error'
+  /v1/hosts/pairing-codes:
+    post:
+      operationId: createPairingCode
+      summary: Developer gets a single-use pairing code, shown only once
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+            example: {}
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - pairing_code
+                - expires_at
+                properties:
+                  pairing_code:
+                    type: string
+                    minLength: 1
+                  expires_at:
+                    type: string
+                    format: date-time
+              example:
+                pairing_code: K7QDX-3MXAP
+                expires_at: '2026-12-20T08:10:00Z'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/hosts/pair:
     post:
       operationId: pairHost
@@ -844,6 +881,7 @@ paths:
                 rental_id: 243b13d2-80bd-40ae-bd27-000000000004
                 status: active
                 fee_bps: 1500
+                cancel_charge_percent: 50
                 payment_status: simulated
         default:
           $ref: '#/components/responses/Error'
@@ -875,6 +913,7 @@ paths:
                 rental_id: 243b13d2-80bd-40ae-bd27-000000000004
                 status: active
                 fee_bps: 1500
+                cancel_charge_percent: 50
                 payment_status: simulated
         default:
           $ref: '#/components/responses/Error'
@@ -932,7 +971,7 @@ paths:
   /v1/runs/{id}:
     get:
       operationId: getRun
-      summary: Renter or audited admin reads run and result
+      summary: Renter reads own run and result
       parameters:
       - $ref: '#/components/parameters/Id'
       responses:
@@ -969,7 +1008,7 @@ paths:
   /v1/runs/{id}/cancel:
     post:
       operationId: cancelRun
-      summary: Renter requests cancellation before terminal transition
+      summary: Renter cancels before terminal transition. Free before the host accepts, cancel_charge_percent of the price afterwards
       requestBody:
         required: true
         content:
@@ -999,7 +1038,7 @@ paths:
   /v1/runs/{id}/events:
     get:
       operationId: runEvents
-      summary: Renter or audited admin streams ordered Run snapshots as SSE data
+      summary: Renter streams ordered Run snapshots as SSE data
       parameters:
       - $ref: '#/components/parameters/Id'
       - in: header
@@ -1314,6 +1353,7 @@ components:
       - digest
       - price
       - fee_bps
+      - cancel_charge_percent
       - disclosures
       - scopes
       - payment_status
@@ -1340,6 +1380,10 @@ components:
           type: integer
           minimum: 0
           maximum: 10000
+        cancel_charge_percent:
+          type: integer
+          minimum: 0
+          maximum: 100
         disclosures:
           $ref: '#/components/schemas/Disclosures'
         scopes:
@@ -1366,11 +1410,15 @@ components:
           not:
             required: [error]
         else:
+          not:
+            required: [output]
+      - if:
+          properties:
+            state: {enum: [created, offered, accepted, running, failed, unavailable, timed_out, interrupted]}
+        then:
           properties:
             payment_status:
               not: {const: captured}
-          not:
-            required: [output]
       - if:
           properties:
             state: {enum: [created, offered, accepted, unavailable]}
@@ -1412,6 +1460,18 @@ components:
           - string
           - 'null'
           format: date-time
+        progress:
+          type: object
+          additionalProperties: false
+          required: [percent]
+          properties:
+            percent:
+              type: integer
+              minimum: 0
+              maximum: 100
+            message:
+              type: string
+              maxLength: 500
         output:
           type: object
         error:

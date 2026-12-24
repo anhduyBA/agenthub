@@ -15,6 +15,8 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
 from sqlalchemy.orm import Session
 
+import app.main
+import services.api.app.main  # test M0 import app qua đường dẫn này
 from app.db import database_url
 from app.modules.identity.models import User
 from app.modules.registry.models import Agent, AgentVersion
@@ -22,6 +24,13 @@ from app.modules.rental.models import Rental
 from app.modules.run.models import Run
 
 ALEMBIC_INI = Path(__file__).resolve().parent / "alembic.ini"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def without_lifespan():
+    """TestClient không quét lease trên DB dev. test_relay.py chạy server thật."""
+    for main in (app.main, services.api.app.main):
+        main._with_db = lambda action: None
 
 
 @pytest.fixture(scope="session")
@@ -133,7 +142,11 @@ def rental(session, renter, agent_version) -> Rental:
 
 @pytest.fixture
 def run(session, rental) -> Run:
-    run = Run(rental_id=rental.id, idempotency_key="fixture-run")
+    run = Run(
+        rental_id=rental.id,
+        renter_user_id=rental.renter_user_id,
+        idempotency_key="fixture-run",
+    )
     session.add(run)
     session.flush()
     return run

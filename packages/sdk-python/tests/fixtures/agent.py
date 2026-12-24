@@ -24,8 +24,17 @@ work_dir = Path(os.environ["AGENTHUB_WORK_DIR"])
 if mode == "echo":
     (work_dir / "created.txt").write_text("temporary", encoding="utf-8")
     print("agent log", file=sys.stderr)
-    print(json.dumps({"value": payload.get("value"), "run_id": os.environ["AGENTHUB_RUN_ID"],
-                      "work_dir": str(work_dir), "secret_seen": os.environ.get("DEV_TEST_SECRET")}, ensure_ascii=False))
+    print(
+        json.dumps(
+            {
+                "value": payload.get("value"),
+                "run_id": os.environ["AGENTHUB_RUN_ID"],
+                "work_dir": str(work_dir),
+                "secret_seen": os.environ.get("DEV_TEST_SECRET"),
+            },
+            ensure_ascii=False,
+        )
+    )
 elif mode == "nonzero":
     print("agent failed", file=sys.stderr)
     raise SystemExit(7)

@@ -94,6 +94,7 @@ def book(session):
         run = Run(
             id=run_id or uuid4(),
             rental_id=terms.rental_id,
+            renter_user_id=terms.renter_user_id,
             idempotency_key=str(uuid4()),
         )
         session.add(run)
