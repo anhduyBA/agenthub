@@ -25,14 +25,15 @@ Bộ test trong container như Jenkins chạy: **463 passed, 4 skipped** (kịch
 | Request song song cùng khoá ra một run, người khác không đọc được run | `test_relay.py` | PASS |
 | API bị kill rồi khởi động lại, run dở kết thúc và nhả tiền | `test_relay.py` | PASS |
 | Thu hồi máy đã commit thì result tới sau không được trả tiền | `test_relay.py` | PASS |
-| Lệnh `agenthub host` thật với relay thật: run liên tiếp, huỷ, API chết, host chết, thu hồi, hai bản cùng máy | `test_host_cli.py`, Windows và Linux | PASS |
-| Đứt mạng im lặng 60 giây qua TLS: offline sau 38 giây, có mạng lại thì tự online và chạy tiếp | Hai mạng Docker, chạy tay trên một máy | PASS |
+| Lệnh `agenthub host` thật với relay thật: run liên tiếp, huỷ, API chết, host chết, thu hồi, hai bản cùng máy | `test_host_cli.py`, Windows, Linux, macOS (Apple Silicon) | PASS |
+| Đứt mạng im lặng 60 giây qua TLS: offline sau 38 giây, có mạng lại 7 giây thì tự online và chạy tiếp | Hai mạng Docker, chạy tay trên một máy | PASS |
 | Nối lại 1, 2, 4… 60 giây, không chạy trùng, sai đồng hồ, tiến độ, log không lộ dữ liệu, kho khoá | `packages/sdk-python/tests` | PASS |
 | Trọn luồng và kịch bản 1 qua HTTP, qua TLS bằng Caddy | `full_flow.py`, chạy trên một máy | PASS |
 | Nâng, hạ, nâng lại schema khi DB đã có dữ liệu từ bản mới nhất của Tân | Chạy tay | PASS |
 | Developer và người thuê ở hai mạng Docker tách biệt, chỉ gặp nhau qua TLS | `full_flow.py --remote-host`, chạy trên một máy | PASS |
-| Model thật trong luồng trên | Qwen2.5 3B qua TLS, 7B qua HTTP trên một máy, đều qua Ollama, một hoá đơn mẫu | PASS |
-| Pipeline Jenkins từ checkout tới deploy kèm Caddy | Jenkins LTS trong container, Docker daemon riêng | PASS |
+| Model thật qua `agenthub host`, hai mạng Docker, TLS | Qwen2.5 7B qua Ollama, một hoá đơn mẫu, 33 giây trên CPU | PASS |
+| Pipeline Jenkins từ checkout tới deploy kèm Caddy | Jenkins LTS trong container, Docker daemon riêng, commit `8726d5b` | PASS |
+| Token trong Keychain, trọn luồng trên macOS | GitHub runner `macos-15`, model giả | PASS |
 | 200 run, 20 máy cùng lúc, 50 luồng đọc catalog | Chạy tay trên laptop, máy giả lập: 200 thu đủ, 0 giao trùng, 0 lỗi 5xx | PASS |
 | Sao lưu, khôi phục, file hỏng, sổ cái lệch bị từ chối | `infra/backup.sh`, chạy tay trên Compose | PASS |
 | Staging công khai, hai mạng Internet thật | Cần VM và tên miền | CHƯA |
@@ -58,7 +59,7 @@ Xong khi scripts.e2e.full_flow --remote-host đạt với máy developer ở m�
 ### Tâm
 
 Lệnh `agenthub host login/serve`, tự nối lại, chống chạy trùng, tiến độ và dọn tiến trình đã có mã (Duy làm
-hộ). Còn lại: đọc, duyệt và thử trên máy của bạn, nhất là macOS vì chưa ai chạy lệnh mới trên đó.
+hộ). Còn lại: đọc, duyệt và thử trên máy của bạn.
 
 ```text
 Đọc packages/sdk-python/README.md rồi review packages/sdk-python/agenthub_host, chú ý host.py và local_process.py.
