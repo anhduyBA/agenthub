@@ -91,14 +91,14 @@ def run(payload):
     reason = raw.get("escalate_reason") or None
     hit = must_escalate(message)
     if hit:
-        escalate, reason = True, f"tin nhắn có từ nhạy cảm: {hit}"
+        escalate, reason = True, f"message contains a sensitive term: {hit}"
     if not kb and not escalate:
-        escalate, reason = True, "không có kho kiến thức để trả lời"
+        escalate, reason = True, "no knowledge base to answer from"
 
     reply = (raw.get("reply") or "").strip()
     if language == "zh-Hant" and not re.search(r"[\u3400-\u9fff]", reply):
         # Model trả sai ngôn ngữ: không gửi cho khách, chuyển người thật
-        escalate, reason = True, "câu trả lời sai ngôn ngữ"
+        escalate, reason = True, "reply is in the wrong language"
     return {
         "language": language,
         "category": category,

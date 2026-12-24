@@ -134,14 +134,14 @@ def run(payload):
     }
 
     if raw.get("date") and not out["date"]:
-        out["warnings"].append(f"không đọc được ngày: {raw.get('date')}")
+        out["warnings"].append(f"could not read the date: {raw.get('date')}")
     if out["total"] is None:
-        out["warnings"].append("không tìm thấy tổng tiền")
+        out["warnings"].append("total amount not found")
     amounts = [i["amount"] for i in items if i["amount"] is not None]
     if out["total"] is not None and amounts:
         expected = round(sum(amounts) + (out["tax"] or 0), 2)
         if abs(expected - out["total"]) > 0.01:
             out["warnings"].append(
-                f"tổng dòng hàng + thuế ({expected}) khác tổng hoá đơn ({out['total']})"
+                f"line items plus tax ({expected}) differ from the invoice total ({out['total']})"
             )
     return out
