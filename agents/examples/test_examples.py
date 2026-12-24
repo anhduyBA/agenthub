@@ -170,7 +170,8 @@ def test_private_workspaces(tmp_path, monkeypatch):
         )
     assert results[0]["cwd"] != results[1]["cwd"]
     for result in results:
-        assert Path(result["cwd"]) == Path(result["tmp"])
+        # macOS reaches its temp folder through a symlink.
+        assert Path(result["cwd"]).resolve() == Path(result["tmp"]).resolve()
         assert not Path(result["cwd"]).exists()
 
 

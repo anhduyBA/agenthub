@@ -349,9 +349,11 @@ def test_progress_is_ordered_throttled_and_clean(relay, start, monkeypatch):
     start()
     connected(relay)
     relay.offer({"mode": "progress"})
+    began = time.monotonic()
     frames = relay.types_until("run.result")
+    elapsed = time.monotonic() - began
     progress = [f for f in frames if f["type"] == "run.progress"]
-    assert 2 <= len(progress) <= 4  # 50 lines in about 0.5 s.
+    assert 2 <= len(progress) <= elapsed / 0.3 + 2 < 50  # 50 lines were written.
     assert re.fullmatch(r"step \d+", progress[0]["message"])  # NUL removed.
     percents = [f["percent"] for f in progress]
     assert percents == sorted(percents)
