@@ -1,5 +1,7 @@
 # Bàn giao M0 · AgentHub
 
+> Ghi lại trạng thái ngày 20/12. Tình trạng mới, phân công và prompt mẫu xem [bàn giao M1](HANDOFF_M1.md).
+
 ## 1. Tóm tắt
 
 - Nhánh `feat/duy-m0-contracts` có hợp đồng, mock web, bộ kiểm tra manifest, API duyệt và hai agent mẫu.

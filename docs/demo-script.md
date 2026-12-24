@@ -1,8 +1,10 @@
 # Demo rehearsal · Invoice Reader
 
-Use synthetic data only. The integrated rehearsal needs Châu's staging relay with
-TLS, Tâm's Host CLI, Run API and SSE, Tân's identity, listing, rental and simulated
-ledger, and Thạch's web app. The static OpenAPI mock previews screens only. Record
+Use synthetic data only. The API covers identity, listing, review, pairing, relay, runs,
+SSE and the simulated ledger. The [full flow script](../scripts/e2e/README.md) rehearses
+steps 2–7 without a browser. Filming still needs the public TLS staging server, Tâm's
+Host CLI (or the temporary demo host) and Thạch's web app. The static OpenAPI mock
+previews screens only. Record
 the build, UTC time and run_id for each take. Never film pairing codes or keys.
 
 ## One successful task
@@ -18,10 +20,11 @@ the build, UTC time and run_id for each take. Never film pairing codes or keys.
 3. On the laptop map the approved digest to the invoice local process. Configure
    Duy's own model locally or explicitly label the offline fixture on screen.
    Pair via `agenthub host login` with a one-use code and start `agenthub host serve`.
-   Show outbound WSS hello, heartbeat and the listing changing to online. These
-   are integration targets until the Host CLI and relay land.
+   Show outbound WSS hello, heartbeat and the listing changing to online. Until the
+   Host CLI lands use `python -m scripts.e2e.demo_host pair` and `serve`.
 4. As renter, show author, version, price per success, zero declared retention days,
-   refund terms and **Developer can read task data**. Explain that model providers
+   refund terms, the 50% charge for cancelling after the host accepts, and
+   **Developer can read task data**. Explain that model providers
    may see the text. Accept disclosure, rent and verify snapshot, fee and scopes.
 5. Paste the text below. Submit once with a fresh Idempotency-Key. Note the
    run_id, simulated hold and SSE states offered → accepted → running. Show the

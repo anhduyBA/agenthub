@@ -11,16 +11,41 @@ docker compose --env-file .env -f infra/docker-compose.yml up -d --build --wait
 curl http://localhost:8000/health
 ```
 
-Compose chạy API tối thiểu, PostgreSQL có pgvector, Redis và MinIO. API mặc định mở cổng 8000; các cổng hạ tầng chỉ lắng nghe trên `127.0.0.1`. Có thể đổi cổng bằng các biến trong `.env`. Dữ liệu của PostgreSQL, Redis và MinIO được giữ trong Docker volumes.
+Compose chạy PostgreSQL có pgvector, Redis và MinIO, nâng schema bằng service `migrate`, rồi mới mở API. Migration lỗi thì API không khởi động. API mặc định mở cổng 8000; các cổng hạ tầng chỉ lắng nghe trên `127.0.0.1`. Có thể đổi cổng bằng các biến trong `.env`. Dữ liệu của PostgreSQL, Redis và MinIO được giữ trong Docker volumes.
 
-Để chạy bài kiểm tra hạ tầng trong container trên cùng mạng Compose:
+Tạo 3 tài khoản demo (chạy lại không tạo trùng):
+
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml exec -e AGENTHUB_SEED_PASSWORD='<mat-khau>' api python -m app.modules.identity.seed
+```
+
+API phải chạy đúng một worker vì relay giữ các kết nối WSS trong bộ nhớ. Khởi động lại API sẽ kết thúc các run đang mở và nhả tiền, nên không deploy lúc đang quay demo.
+
+## Staging có TLS
+
+Máy developer chỉ được nối tới máy chủ ở xa qua `https`/`wss`. Trên VM có IP công khai:
+
+1. Trỏ bản ghi A của tên miền về VM, mở cổng 80 và 443.
+2. Trong `.env` đặt `AGENTHUB_DOMAIN=<ten-mien>` và `API_BIND_HOST=127.0.0.1`.
+3. Chạy lệnh dưới. Caddy tự xin và gia hạn chứng chỉ.
+
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml -f infra/docker-compose.staging.yml up -d --build --wait
+curl https://<ten-mien>/health
+```
+
+Sau đó chạy [luồng đầy đủ](../scripts/e2e/README.md) từ một máy ở mạng khác. Bước này đã thử với tên `localhost` và CA nội bộ của Caddy, chưa thử trên VM công khai. `Jenkinsfile` hiện chỉ dùng file Compose chính, chưa bật Caddy.
+
+## Chạy test trong container
+
+Test chạy trên cùng mạng Compose:
 
 ```bash
 docker compose --env-file .env -f infra/docker-compose.yml build test
 docker compose --env-file .env -f infra/docker-compose.yml run --rm test
 ```
 
-Container test chạy Ruff và pytest. Các bài test xác nhận phép tính vector trong PostgreSQL, ghi đọc Redis và truy cập MinIO bằng tài khoản đã cấu hình. Nếu PostgreSQL volume cũ chưa có extension vector, chạy một lần:
+Container test chạy Ruff và toàn bộ pytest của repo, gồm relay thật trên PostgreSQL và Redis. Test relay dùng DB riêng `<POSTGRES_DB>_relay`, không đụng dữ liệu của ứng dụng. Nếu PostgreSQL volume cũ chưa có extension vector, chạy một lần:
 
 ```bash
 docker compose --env-file .env -f infra/docker-compose.yml exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/init-vector.sql'
@@ -34,6 +59,6 @@ docker compose --env-file .env -f infra/docker-compose.yml exec postgres sh -c '
 2. Tạo Jenkins credential loại **Secret file** có ID `agenthub-env`. Nội dung file dựa trên `.env.example`, với `POSTGRES_PASSWORD` và `MINIO_ROOT_PASSWORD` thực. File này không được commit vào Git.
 3. Đẩy nhánh `longt` lên GitHub. Tạo job **Pipeline** với **Pipeline script from SCM**: Git URL `https://github.com/anhduyBA/agenthub.git`, branch `*/longt`, script path `Jenkinsfile`. Chạy **Build Now** lần đầu; pipeline sẽ kiểm tra Git khoảng mỗi 5 phút để chạy khi có commit mới.
 
-Pipeline checkout mã, kiểm tra Compose, build image API và test, khởi động các dịch vụ dữ liệu, chạy Ruff và pytest trong container, sau đó triển khai API và kiểm tra `/health`. Compose project luôn có tên `agenthub`, nên các lần chạy tiếp theo cập nhật cùng bộ container và giữ dữ liệu.
+Pipeline checkout mã, kiểm tra Compose, build image API và test, khởi động các dịch vụ dữ liệu, chạy Ruff và pytest trong container, sau đó nâng schema, triển khai API và kiểm tra `/v1/agents`. Compose project luôn có tên `agenthub`, nên các lần chạy tiếp theo cập nhật cùng bộ container và giữ dữ liệu.
 
-Repository hiện chưa có ứng dụng web, runner hoặc gateway. Pipeline chỉ triển khai API `/health` và ba dịch vụ dữ liệu cho đến khi mã của các thành phần đó được thêm vào.
+Repository hiện chưa có ứng dụng web. Pipeline triển khai API và ba dịch vụ dữ liệu.

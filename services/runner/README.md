@@ -1,3 +1,6 @@
-# Runner: thiết kế đang chuyển sang dispatch + relay
+# Runner
 
-Thiết kế cũ dùng container gVisor trên nền tảng. [Kế hoạch developer-hosted](../../docs/AGENTHUB_PLATFORM_PLAN.md) đề xuất agent chạy trên máy developer; server chỉ quản lý run, lease, presence và kết nối relay. Chưa có mã triển khai trong thư mục này.
+Thư mục này chưa có mã. Vòng loại chạy relay ngay trong API:
+[`modules/host`](../api/app/modules/host/README.md) giữ phiên WSS và
+[`modules/run`](../api/app/modules/run/README.md) giao việc. Tách ra đây khi cần nhiều hơn
+một worker, xem [ADR 0004](../../docs/adr/0004-qualifier-source-of-truth.md).

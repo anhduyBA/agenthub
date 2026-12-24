@@ -8,10 +8,11 @@ sổ cái kép giả lập, giá cố định khi thành công, phí mặc đị
 Hai file Word và các mô tả sandbox/gateway cũ chỉ để tham khảo. Xem [ADR 0003](docs/adr/0003-developer-hosted-runtime.md),
 [threat model](docs/threat-model.md), [Run v1](docs/run-protocol-v1.md),
 [manifest](docs/manifest.example.yaml) và [OpenAPI 3.1](openapi/agenthub.v1.yaml).
+Docx và hợp đồng khác nhau thì theo [ADR 0004](docs/adr/0004-qualifier-source-of-truth.md).
 
 - Duy phụ trách hợp đồng, duyệt listing, agent mẫu và tích hợp.
-- Châu phụ trách ghép máy, presence, relay, hạ tầng và credential broker.
-- Tâm phụ trách Host CLI, adapter, Run API và SSE.
+- Châu phụ trách ghép máy, presence, relay, Run API, SSE, hạ tầng và credential broker.
+- Tâm phụ trách Host CLI và adapter.
 - Tân phụ trách tài khoản, listing, catalog, rental và sổ cái.
 - Thạch phụ trách web marketplace và console.
 
@@ -38,16 +39,19 @@ Run the [admin review API demo](services/api/REVIEW.md) locally.
 
 Try the [offline invoice and support agents](agents/examples/README.md).
 
-## Verify M0
+## Verify
+
+Postgres, Redis and MinIO from Compose must be running for the relay and SQL tests.
 
 ```powershell
-python -m pip install -r scripts/e2e/requirements.txt ./services/review
+python -m pip install -r requirements-dev.txt -r scripts/e2e/requirements.txt ./services/review ./packages/sdk-python
 python -m pytest -q -rs
 python -m scripts.e2e.scenario1
 ```
 
-[Scenario 1](scripts/e2e/README.md) runs locally by default. Scenarios 2–5 are
-explicitly skipped until the broker, PSP and other team integrations land.
+[Scenario 1](scripts/e2e/README.md) uses a local fake relay by default. The full flow in the
+same README runs it against the real relay. Scenarios 2–5 are explicitly skipped until the
+broker, PSP and other team integrations land.
 
 ## Chạy local
 
@@ -60,7 +64,7 @@ docker compose --env-file .env -f infra/docker-compose.yml up -d --build --wait
 curl http://localhost:8000/health
 ```
 
-Compose chạy PostgreSQL (pgvector), Redis, MinIO và API FastAPI tối thiểu. API hiện chỉ có `/health`; web, runner và gateway chưa có mã chạy. Xem [hướng dẫn hạ tầng](infra/README.md) để chạy test và triển khai Jenkins.
+Compose chạy PostgreSQL (pgvector), Redis, MinIO, nâng schema bằng Alembic rồi mở API. API có tài khoản, đăng agent, duyệt, catalog, thuê, ghép máy, chạy task và sổ cái. Web chưa có mã. Xem [hướng dẫn hạ tầng](infra/README.md) để tạo tài khoản demo, chạy test, mở staging có TLS và triển khai Jenkins.
 
 ## Jenkins CI/CD
 

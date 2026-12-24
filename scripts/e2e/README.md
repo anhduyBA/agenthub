@@ -1,4 +1,31 @@
-# Scenario 1 · disconnect before ACK
+# Kiểm thử end-to-end
+
+## Luồng đầy đủ trên API thật
+
+Đăng agent → duyệt → ghép máy → online → thuê → chạy → SSE → đối chiếu sổ cái → kịch bản 1 →
+thu hồi máy. Agent mẫu chạy thật trên máy bạn qua adapter của Tâm. Cần API đang chạy và 3 tài
+khoản demo, xem [infra](../../infra/README.md).
+
+```powershell
+python -m pip install -r scripts/e2e/requirements.txt ./services/review ./packages/sdk-python
+$env:AGENTHUB_SEED_PASSWORD = "<mat-khau>"
+$env:AGENTHUB_FAKE_MODEL = "1"   # Bỏ dòng này và đặt AGENTHUB_MODEL, AGENTHUB_MODEL_KEY để gọi model thật
+python -m scripts.e2e.full_flow --base-url http://127.0.0.1:8000
+```
+
+Mỗi lần chạy ghép một máy mới, tạo một rental và ghi bút toán giả lập vào DB đó. Agent đã duyệt thì dùng lại. Đừng chạy trên DB đang
+dùng để quay demo.
+
+Muốn giữ máy online để thử web, dùng `demo_host.py` (host tạm, chờ Host CLI của Tâm):
+
+```powershell
+python -m scripts.e2e.demo_host pair --base-url URL --code MA --state host.json
+python -m scripts.e2e.demo_host serve --base-url URL --state host.json
+```
+
+`host.json` chứa device token. Đặt nó ngoài repo.
+
+## Scenario 1 · disconnect before ACK
 
 From the repo root in a Python 3.12 virtual environment, run
 
@@ -16,7 +43,7 @@ never started, became unavailable, released its hold and returned the original P
 on retry. Reusing the key with changed input must return 409 idempotency_conflict. The journal must have exactly two balanced, mutually reversing entries.
 The static web mock cannot exercise this stateful scenario.
 
-## Staging with the same client
+### Staging with the same client
 
 Use a dedicated simulated rental and one paired device exclusively assigned to
 the approved Invoice Reader digest. Stop other devices serving that listing.
@@ -27,6 +54,8 @@ with the real staging origin, excluding /v1. AGENTHUB_BASE_URL is also accepted.
 Remote URLs require TLS. The script refuses non-simulated rental snapshots.
 Use only test accounts. This creates a run and deliberately drops the session.
 Check the run_id in relay and host traces during the integrated rehearsal.
+
+The full flow above runs this client against the real relay.
 
 See the [demo script](../../docs/demo-script.md) for the remaining scenario 1
 races and scenarios 2–5. Four skipped tests name the missing integrations.
