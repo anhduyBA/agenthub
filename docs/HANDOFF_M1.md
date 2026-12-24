@@ -26,8 +26,12 @@ Bộ test trong container như Jenkins chạy: **397 passed, 5 skipped** (4 kị
 | Thu hồi máy đã commit thì result tới sau không được trả tiền | `test_relay.py` | PASS |
 | Trọn luồng và kịch bản 1 qua HTTP, qua TLS bằng Caddy | `full_flow.py`, chạy trên một máy | PASS |
 | Nâng, hạ, nâng lại schema khi DB đã có dữ liệu từ bản mới nhất của Tân | Chạy tay | PASS |
-| Staging công khai, developer và người thuê ở hai mạng khác nhau | Cần VM và tên miền | CHƯA |
-| Gọi model thật trong luồng đầy đủ | Cần key của developer | CHƯA |
+| Developer và người thuê ở hai mạng Docker tách biệt, chỉ gặp nhau qua TLS | `full_flow.py --remote-host`, chạy trên một máy | PASS |
+| Model thật trong luồng trên | Qwen2.5 3B qua Ollama, một hoá đơn mẫu | PASS |
+| Pipeline Jenkins từ checkout tới deploy kèm Caddy | Jenkins LTS trong container, Docker daemon riêng | PASS |
+| 200 run, 20 máy cùng lúc, 50 luồng đọc catalog | Chạy tay trên laptop, máy giả lập: 200 thu đủ, 0 giao trùng, 0 lỗi 5xx | PASS |
+| Staging công khai, hai mạng Internet thật | Cần VM và tên miền | CHƯA |
+| Model trả phí sẽ dùng khi quay demo | Cần key của developer | CHƯA |
 | Web, Host CLI | Chưa có mã | CHƯA |
 | Kịch bản 2–5 | Cần broker, MCP, PSP | CHƯA |
 
@@ -42,7 +46,7 @@ Phần relay, `POST /v1/runs`, lease, idempotency, SSE và Compose đã có mã.
 Đọc docs/HANDOFF_M1.md, infra/README.md và services/api/app/modules/{host,run}.
 Review máy trạng thái và khoá trong run/service.py, báo lỗi kèm test tái hiện.
 Dựng staging trên VM bằng docker-compose.staging.yml, tạo tài khoản demo, đặt AGENTHUB_DOMAIN trong credential agenthub-env rồi chạy Jenkins.
-Xong khi scripts.e2e.full_flow đạt từ một laptop ở mạng khác. Không tăng số worker của API.
+Xong khi scripts.e2e.full_flow --remote-host đạt với máy developer ở mạng khác. Không tăng số worker của API.
 ```
 
 ### Tâm

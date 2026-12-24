@@ -23,6 +23,7 @@ from agenthub_review import load_manifest
 from .demo_host import AGENT, EXAMPLES, check_url
 from .scenario1 import ROOT, RUN, Settings, exercise, require
 
+REMOTE_HOST_SECONDS = 540  # Mã ghép sống 10 phút.
 INVOICE = """Harbour Print Ltd
 INVOICE No: INV-2041
 Date: 2026-12-02
@@ -95,18 +96,62 @@ def follow(renter: Client, run_id: str) -> list[dict]:
     return seen
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--base-url", required=True, type=check_url)
-    base_url = parser.parse_args().base_url
-    password = os.environ["AGENTHUB_SEED_PASSWORD"]
-    renter, developer, admin = (
-        Client(base_url, f"{name}@agenthub.local", password)
-        for name in ("enduser", "developer", "admin")
+def rent_and_run(renter: Client, developer: Client, agent: dict) -> dict:
+    """Thuê, chạy một run và đối chiếu output, idempotency, sổ cái, tiền developer."""
+    rental = renter.post(
+        "rentals",
+        {
+            "version_id": agent["version_id"],
+            "plan_id": agent["price"]["id"],
+            "accept_disclosure": True,
+        },
     )
-    manifest, digest = load_manifest(EXAMPLES / AGENT / "agenthub.yaml")
-    agent = publish(developer, admin, manifest, digest)
+    before = developer.get("earnings")
+    key = str(uuid4())
+    body = {"rental_id": rental["rental_id"], "input": {"text": INVOICE}}
+    run = renter.post("runs", body, key)
+    events = follow(renter, run["run_id"])
+    final = events[-1]
+    require(final["state"] == "succeeded", f"Run ended {final}")
+    require(final["output"]["invoice_number"] == "INV-2041", "Wrong invoice")
+    require(final["output"]["total"] == 1250, "Wrong total")
+    require(renter.post("runs", body, key) == run, "Replay changed the outcome")
+    kinds = [e["kind"] for e in renter.get(f"ledger?run_id={run['run_id']}")]
+    require(kinds == ["hold", "capture"], f"Unexpected journal {kinds}")
 
+    def share(rows):
+        return sum(row["developer_share_minor"] for row in rows)
+
+    gained = share(developer.get("earnings")) - share(before)
+    require(gained == 425, f"Developer earned {gained}, expected 425")
+    print(f"run_id={run['run_id']} PASS paid 500, developer 425, platform 75")
+    return rental
+
+
+def with_remote_host(base_url, renter, developer, agent) -> None:
+    """Máy developer nằm ở nơi khác: script này chỉ thấy nó qua API công khai."""
+    online = listing(renter, agent["digest"])["online"]
+    require(not online, "Another device already serves this agent, stop it first")
+    known = {host["host_id"] for host in developer.get("hosts")}
+    code = developer.post("hosts/pairing-codes", {})["pairing_code"]
+    print("Chạy trên máy developer, trong repo này:")
+    for step in (f"pair --code {code}", "serve"):
+        print(
+            f"  python -m scripts.e2e.demo_host {step}"
+            f" --base-url {base_url} --state ../host.json",
+            flush=True,
+        )
+    wait_online(renter, agent["digest"], True, REMOTE_HOST_SECONDS)
+    rent_and_run(renter, developer, agent)
+    # Chỉ thu hồi máy vừa ghép trong lần chạy này.
+    paired = [h for h in developer.get("hosts") if h["host_id"] not in known]
+    require(len(paired) == 1, f"Expected one new device, found {len(paired)}")
+    developer.post(f"hosts/{paired[0]['host_id']}/revoke", {})
+    wait_online(renter, agent["digest"], False)
+    print(f"host_id={paired[0]['host_id']} PASS remote device revoked and offline")
+
+
+def with_local_host(base_url, renter, developer, agent) -> None:
     code = developer.post("hosts/pairing-codes", {})["pairing_code"]
     with tempfile.TemporaryDirectory() as folder:
         state = Path(folder) / "host.json"
@@ -116,38 +161,12 @@ def main() -> int:
         device = json.loads(state.read_text(encoding="utf8"))
         serving = subprocess.Popen([*host, "serve", *where], cwd=ROOT)
         try:
-            wait_online(renter, digest, True)
-            rental = renter.post(
-                "rentals",
-                {
-                    "version_id": agent["version_id"],
-                    "plan_id": agent["price"]["id"],
-                    "accept_disclosure": True,
-                },
-            )
-            before = developer.get("earnings")
-            key = str(uuid4())
-            body = {"rental_id": rental["rental_id"], "input": {"text": INVOICE}}
-            run = renter.post("runs", body, key)
-            events = follow(renter, run["run_id"])
-            final = events[-1]
-            require(final["state"] == "succeeded", f"Run ended {final}")
-            require(final["output"]["invoice_number"] == "INV-2041", "Wrong invoice")
-            require(final["output"]["total"] == 1250, "Wrong total")
-            require(renter.post("runs", body, key) == run, "Replay changed the outcome")
-            kinds = [e["kind"] for e in renter.get(f"ledger?run_id={run['run_id']}")]
-            require(kinds == ["hold", "capture"], f"Unexpected journal {kinds}")
-
-            def share(rows):
-                return sum(row["developer_share_minor"] for row in rows)
-
-            gained = share(developer.get("earnings")) - share(before)
-            require(gained == 425, f"Developer earned {gained}, expected 425")
-            print(f"run_id={run['run_id']} PASS paid 500, developer 425, platform 75")
+            wait_online(renter, agent["digest"], True)
+            rental = rent_and_run(renter, developer, agent)
         finally:
             serving.terminate()
             serving.wait(10)
-        wait_online(renter, digest, False)
+        wait_online(renter, agent["digest"], False)
 
         # Kịch bản bắt buộc số 1 trên relay thật, dùng lại đúng máy vừa ghép.
         exercise(
@@ -167,6 +186,30 @@ def main() -> int:
         require(rejected.returncode != 0, "Revoked device can still connect")
         require(b"403" in rejected.stderr, "Expected HTTP 403 for a revoked device")
         print(f"host_id={device['host_id']} PASS revoked device rejected")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--base-url", required=True, type=check_url)
+    parser.add_argument(
+        "--remote-host",
+        action="store_true",
+        help="in mã ghép rồi chờ máy developer ở mạng khác, không tự mở host",
+    )
+    args = parser.parse_args()
+    base_url = args.base_url
+    password = os.environ["AGENTHUB_SEED_PASSWORD"]
+    renter, developer, admin = (
+        Client(base_url, f"{name}@agenthub.local", password)
+        for name in ("enduser", "developer", "admin")
+    )
+    manifest, digest = load_manifest(EXAMPLES / AGENT / "agenthub.yaml")
+    agent = publish(developer, admin, manifest, digest)
+
+    if args.remote_host:
+        with_remote_host(base_url, renter, developer, agent)
+    else:
+        with_local_host(base_url, renter, developer, agent)
     return 0
 
 

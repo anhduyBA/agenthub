@@ -34,7 +34,7 @@ docker compose --env-file .env -f infra/docker-compose.yml -f infra/docker-compo
 curl https://<ten-mien>/health
 ```
 
-Sau đó chạy [luồng đầy đủ](../scripts/e2e/README.md) từ một máy ở mạng khác. Bước này đã thử với tên `localhost` và CA nội bộ của Caddy, chưa thử trên VM công khai. Jenkins cũng deploy kèm Caddy khi credential `agenthub-env` có `AGENTHUB_DOMAIN`.
+Sau đó chạy [luồng đầy đủ](../scripts/e2e/README.md) với `--remote-host`, máy developer ở mạng khác. Bước này đã thử giữa hai mạng Docker tách biệt với CA nội bộ của Caddy, chưa thử trên VM công khai. Jenkins cũng deploy kèm Caddy khi credential `agenthub-env` có `AGENTHUB_DOMAIN`.
 
 ## Chạy test trong container
 
@@ -55,9 +55,9 @@ docker compose --env-file .env -f infra/docker-compose.yml exec postgres sh -c '
 
 ## Jenkins trên built-in node
 
-1. Trên Jenkins server, bật ít nhất một executor cho **Built-In Node**. Cài Git, Docker Engine và Docker Compose CLI plugin (`docker compose`); tài khoản chạy Jenkins cần truy cập Docker daemon. Jenkins cần Pipeline và Credentials Binding plugins. Không cần tạo node riêng. Nếu Jenkins vẫn dùng nhãn `master`, đổi `built-in` trong `Jenkinsfile` thành `master`.
+1. Trên Jenkins server, bật ít nhất một executor cho **Built-In Node**. Cài Git, Docker Engine và Docker Compose CLI plugin (`docker compose`); tài khoản chạy Jenkins cần truy cập Docker daemon. Jenkins cần plugin Pipeline, Git, Credentials Binding, Plain Credentials và Timestamper. Không cần tạo node riêng. Nếu Jenkins vẫn dùng nhãn `master`, đổi `built-in` trong `Jenkinsfile` thành `master`.
 2. Tạo Jenkins credential loại **Secret file** có ID `agenthub-env`. Nội dung file dựa trên `.env.example`, với `POSTGRES_PASSWORD` và `MINIO_ROOT_PASSWORD` thực. File này không được commit vào Git.
-3. Đẩy nhánh `longt` lên GitHub. Tạo job **Pipeline** với **Pipeline script from SCM**: Git URL `https://github.com/anhduyBA/agenthub.git`, branch `*/longt`, script path `Jenkinsfile`. Chạy **Build Now** lần đầu; pipeline sẽ kiểm tra Git khoảng mỗi 5 phút để chạy khi có commit mới.
+3. Đẩy nhánh cần deploy lên GitHub, hiện là `feat/duy/m1-host-relay`. Tạo job **Pipeline** với **Pipeline script from SCM**: Git URL `https://github.com/anhduyBA/agenthub.git`, branch `*/feat/duy/m1-host-relay`, script path `Jenkinsfile`. Chạy **Build Now** lần đầu; pipeline sẽ kiểm tra Git khoảng mỗi 5 phút để chạy khi có commit mới.
 
 Pipeline checkout mã, kiểm tra Compose, build image API và test, khởi động các dịch vụ dữ liệu, chạy Ruff và pytest trong container, sau đó nâng schema, triển khai API và kiểm tra `/v1/agents`. Compose project luôn có tên `agenthub`, nên các lần chạy tiếp theo cập nhật cùng bộ container và giữ dữ liệu.
 

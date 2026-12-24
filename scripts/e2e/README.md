@@ -16,6 +16,20 @@ python -m scripts.e2e.full_flow --base-url http://127.0.0.1:8000
 Mỗi lần chạy ghép một máy mới, tạo một rental và ghi bút toán giả lập vào DB đó. Agent đã duyệt thì dùng lại. Đừng chạy trên DB đang
 dùng để quay demo.
 
+### Developer và người thuê ở hai mạng
+
+Trên máy người thuê, chạy `full_flow` với `--remote-host`. Script in ra hai lệnh `demo_host`, chạy
+chúng trên máy developer trong 9 phút. Mọi máy khác đang phục vụ agent này phải tắt trước.
+
+```powershell
+python -m scripts.e2e.full_flow --base-url https://staging.example.org --remote-host
+```
+
+Chế độ này kiểm run, output, sổ cái và thu hồi máy, không chạy kịch bản 1. Biến model đặt trên
+máy developer, kèm `pip install -r agents/examples/requirements-live.txt`. Không cần key trả phí:
+đã thử với Ollama trên máy developer, `AGENTHUB_MODEL=ollama_chat/qwen2.5:3b` và
+`AGENTHUB_MODEL_KEY` là chuỗi bất kỳ.
+
 Muốn giữ máy online để thử web, dùng `demo_host.py` (host tạm, chờ Host CLI của Tâm):
 
 ```powershell
