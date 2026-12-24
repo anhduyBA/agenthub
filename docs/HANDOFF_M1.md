@@ -82,6 +82,7 @@ Trước nút thuê phải hiện: developer đọc được dữ liệu, giá, 
 ### Duy
 
 Duyệt PR của bốn bạn, chạy luồng đầy đủ trên staging với model thật, quay demo và nộp bài.
+Hồ sơ và việc còn thiếu: [docs/submission](submission/README.md).
 
 ## 4. Cần chốt
 

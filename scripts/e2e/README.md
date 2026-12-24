@@ -28,7 +28,8 @@ python -m scripts.e2e.full_flow --base-url https://staging.example.org --remote-
 Chế độ này kiểm run, output, sổ cái và thu hồi máy, không chạy kịch bản 1. Biến model đặt trên
 máy developer, kèm `pip install -r agents/examples/requirements-live.txt`. Không cần key trả phí:
 đã thử với Ollama trên máy developer, `AGENTHUB_MODEL=ollama_chat/qwen2.5:3b` và
-`AGENTHUB_MODEL_KEY` là chuỗi bất kỳ.
+`AGENTHUB_MODEL_KEY` là chuỗi bất kỳ. Bản 3B chỉ có giấy phép nghiên cứu: khi quay demo hoặc cho
+thuê, dùng cỡ Apache 2.0 như `qwen2.5:7b` (chưa thử).
 
 Muốn giữ máy online để thử web, dùng `demo_host.py` (host tạm, chờ Host CLI của Tâm):
 
