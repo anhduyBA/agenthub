@@ -1519,7 +1519,6 @@ components:
           - hold
           - release
           - capture
-          - reversal
         currency:
           $ref: ../packages/contracts/manifest.v1alpha1.schema.json#/$defs/price/properties/currency
         postings:

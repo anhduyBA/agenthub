@@ -1,5 +1,5 @@
-"""Listing: developer đăng ký slug (POST /v1/agents) và nộp manifest để duyệt
-(POST /v1/agents/{id}/versions). Catalog công khai (GET) nằm ở router khác."""
+"""Listing: developer đăng ký slug (POST /v1/agents), nộp manifest để duyệt và xem lại
+các version đã nộp (/v1/agents/{id}/versions). Catalog công khai nằm ở router khác."""
 
 from typing import Annotated, Any, Literal
 from uuid import UUID
@@ -139,6 +139,20 @@ def create_agent(body: AgentRequest, actor: Actor, db: Db, key: Key) -> AgentVie
         return _agent_view(db, existing)
     db.commit()
     return _agent_view(db, agent)
+
+
+@router.get("/{id}/versions", operation_id="listVersions")
+def list_versions(id: UUID, actor: Actor, db: Db) -> list[VersionView]:
+    agent = db.get(Agent, id)
+    owner = agent is not None and agent.developer_user_id == actor.user_id
+    if agent is None or not (owner or actor.role == "admin"):
+        raise ReviewError(404, "not_found", "Agent not found")
+    versions = db.scalars(
+        select(AgentVersion)
+        .where(AgentVersion.agent_id == id)
+        .order_by(AgentVersion.created_at.desc(), AgentVersion.id)
+    )
+    return [_version_view(version) for version in versions]
 
 
 @router.post("/{id}/versions", operation_id="submitVersion", status_code=201)

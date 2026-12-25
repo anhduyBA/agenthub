@@ -319,3 +319,37 @@ def test_only_the_owner_submits(client, session, users, dev, agent_id):
     assert rival.json() == missing.json()
     assert alice.status_code == 403
     assert count(session, AgentVersion) == 0
+
+
+def test_owner_and_admin_read_every_version(client, session, users, dev, agent_id):
+    first = submit(client, dev, agent_id).json()["version_id"]
+    second = submit(client, dev, agent_id, changed(version="0.2.0")).json()
+    admin = bearer(session, users["admin"])
+    body = {"decision": "rejected", "reason": "Unclear disclosure"}
+    key = {"Idempotency-Key": str(uuid4())}
+    review = client.post(
+        f"/v1/admin/versions/{first}/review", json=body, headers=admin | key
+    )
+    assert review.status_code == 200
+
+    path = f"/v1/agents/{agent_id}/versions"
+    listed = client.get(path, headers=dev)
+
+    assert listed.status_code == 200
+    for version in listed.json():
+        VERSION.validate(version)
+    states = {v["version_id"]: v["status"] for v in listed.json()}
+    assert states == {first: "rejected", second["version_id"]: "pending"}
+    assert client.get(path, headers=admin).json() == listed.json()
+
+
+def test_versions_are_hidden_from_everyone_else(client, session, users, dev, agent_id):
+    path = f"/v1/agents/{agent_id}/versions"
+    missing = client.get(f"/v1/agents/{uuid4()}/versions", headers=dev)
+
+    assert missing.status_code == 404
+    for name in ("rival", "alice"):
+        hidden = client.get(path, headers=bearer(session, users[name]))
+        assert hidden.status_code == 404
+        assert hidden.json() == missing.json()
+    assert client.get(path).status_code == 401
