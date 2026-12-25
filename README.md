@@ -66,7 +66,7 @@ docker compose --env-file .env -f infra/docker-compose.yml up -d --build --wait
 curl http://localhost:8000/health
 ```
 
-Compose chạy PostgreSQL (pgvector), Redis, MinIO, nâng schema bằng Alembic rồi mở API. API có tài khoản, đăng agent, duyệt, catalog, thuê, ghép máy, chạy task và sổ cái. Web chưa có mã. Xem [hướng dẫn hạ tầng](infra/README.md) để tạo tài khoản demo, chạy test, mở staging có TLS và triển khai Jenkins.
+Compose chạy PostgreSQL (pgvector), Redis, MinIO, nâng schema bằng Alembic rồi mở API. API có tài khoản, đăng agent, duyệt, catalog, thuê, ghép máy, chạy task và sổ cái. [Web](apps/web/README.md) mở ở http://localhost:3000. Xem [hướng dẫn hạ tầng](infra/README.md) để tạo tài khoản demo, chạy test, mở staging có TLS và triển khai Jenkins.
 
 ## Jenkins CI/CD
 

@@ -82,4 +82,4 @@ docker compose --env-file .env -f infra/docker-compose.yml exec postgres sh -c '
 
 Pipeline checkout mã, kiểm tra Compose, build image API và test, khởi động các dịch vụ dữ liệu, chạy Ruff và pytest trong container, sau đó nâng schema, triển khai API và kiểm tra `/v1/agents`. Compose project luôn có tên `agenthub`, nên các lần chạy tiếp theo cập nhật cùng bộ container và giữ dữ liệu.
 
-Repository hiện chưa có ứng dụng web. Pipeline triển khai API và ba dịch vụ dữ liệu.
+Compose có thêm service `web` ở cổng 3000. Pipeline và Caddy hiện vẫn chỉ triển khai API và ba dịch vụ dữ liệu, chưa kèm web.
