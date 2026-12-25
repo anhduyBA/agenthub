@@ -11,7 +11,7 @@ docker compose --env-file .env -f infra/docker-compose.yml up -d --build --wait
 curl http://localhost:8000/health
 ```
 
-Compose chạy PostgreSQL có pgvector, Redis và MinIO, nâng schema bằng service `migrate`, rồi mới mở API. Migration lỗi thì API không khởi động. API mặc định mở cổng 8000; các cổng hạ tầng chỉ lắng nghe trên `127.0.0.1`. Có thể đổi cổng bằng các biến trong `.env`. Dữ liệu của PostgreSQL, Redis và MinIO được giữ trong Docker volumes.
+Compose chạy PostgreSQL có pgvector, Redis và MinIO, nâng schema bằng service `migrate`, rồi mới mở API. Migration lỗi thì API không khởi động. API mặc định mở cổng 8000; các cổng hạ tầng chỉ lắng nghe trên `127.0.0.1`. [Web](../apps/web/README.md) mở ở http://localhost:3000. Có thể đổi cổng bằng các biến trong `.env`. Dữ liệu của PostgreSQL, Redis và MinIO được giữ trong Docker volumes.
 
 Tạo 3 tài khoản demo (chạy lại không tạo trùng). Máy chủ công khai phải thêm `-e AGENTHUB_SEED_PASSWORD_ADMIN='<mat-khau-khac>'` và
 `-e AGENTHUB_SEED_PASSWORD_DEVELOPER='<mat-khau-khac>'`, vì giám khảo chỉ nên có mật khẩu người thuê:
@@ -64,6 +64,8 @@ Test chạy trên cùng mạng Compose:
 ```bash
 docker compose --env-file .env -f infra/docker-compose.yml build test
 docker compose --env-file .env -f infra/docker-compose.yml run --rm test
+docker compose --env-file .env -f infra/docker-compose.yml build web-test
+docker compose --env-file .env -f infra/docker-compose.yml run --rm --no-deps web-test
 ```
 
 Container test chạy Ruff và toàn bộ pytest của repo, gồm relay thật trên PostgreSQL và Redis. Test relay tự tạo một DB tạm rồi xoá, không đụng dữ liệu của ứng dụng. Nếu PostgreSQL volume cũ chưa có extension vector, chạy một lần:
@@ -78,8 +80,8 @@ docker compose --env-file .env -f infra/docker-compose.yml exec postgres sh -c '
 
 1. Trên Jenkins server, bật ít nhất một executor cho **Built-In Node**. Cài Git, Docker Engine và Docker Compose CLI plugin (`docker compose`); tài khoản chạy Jenkins cần truy cập Docker daemon. Jenkins cần plugin Pipeline, Git, Credentials Binding, Plain Credentials và Timestamper. Không cần tạo node riêng. Nếu Jenkins vẫn dùng nhãn `master`, đổi `built-in` trong `Jenkinsfile` thành `master`.
 2. Tạo Jenkins credential loại **Secret file** có ID `agenthub-env`. Nội dung file dựa trên `.env.example`, với `POSTGRES_PASSWORD` và `MINIO_ROOT_PASSWORD` thực. File này không được commit vào Git.
-3. Đẩy nhánh cần deploy lên GitHub, hiện là `feat/duy/m1-host-relay`. Tạo job **Pipeline** với **Pipeline script from SCM**: Git URL `https://github.com/anhduyBA/agenthub.git`, branch `*/feat/duy/m1-host-relay`, script path `Jenkinsfile`. Chạy **Build Now** lần đầu; pipeline sẽ kiểm tra Git khoảng mỗi 5 phút để chạy khi có commit mới.
+3. Đẩy nhánh cần deploy lên GitHub, thường là `main`. Tạo job **Pipeline** với **Pipeline script from SCM**: Git URL `https://github.com/anhduyBA/agenthub.git`, branch `*/main`, script path `Jenkinsfile`. Chạy **Build Now** lần đầu; pipeline sẽ kiểm tra Git khoảng mỗi 5 phút để chạy khi có commit mới.
 
-Pipeline checkout mã, kiểm tra Compose, build image API và test, khởi động các dịch vụ dữ liệu, chạy Ruff và pytest trong container, sau đó nâng schema, triển khai API và kiểm tra `/v1/agents`. Compose project luôn có tên `agenthub`, nên các lần chạy tiếp theo cập nhật cùng bộ container và giữ dữ liệu.
+Pipeline checkout mã, kiểm tra Compose, build image API, web và test, khởi động các dịch vụ dữ liệu, chạy test web, Ruff và pytest trong container, sau đó nâng schema, triển khai API và web rồi kiểm tra `/v1/agents` qua cả hai. Compose project luôn có tên `agenthub`, nên các lần chạy tiếp theo cập nhật cùng bộ container và giữ dữ liệu.
 
-Compose có thêm service `web` ở cổng 3000. Pipeline và Caddy hiện vẫn chỉ triển khai API và ba dịch vụ dữ liệu, chưa kèm web.
+Web mở ở cổng 3000 trên máy chủ. Khi có Caddy, `https://<ten-mien>/` là web, còn `/v1` và `/health` đi thẳng tới API.

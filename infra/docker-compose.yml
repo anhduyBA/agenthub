@@ -61,6 +61,13 @@ services:
       retries: 5
       start_period: 10s
 
+  web-test:
+    profiles: [ci]
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.web-test
+    image: agenthub-web-test:local
+
   test:
     profiles: [ci]
     build:

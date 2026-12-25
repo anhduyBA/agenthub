@@ -6,6 +6,10 @@ services:
     ports: !override
       - "127.0.0.1:${API_PORT:-8000}:8000"
 
+  web:
+    ports: !override
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+
   caddy:
     image: caddy:2.10-alpine
     restart: unless-stopped
@@ -19,6 +23,7 @@ services:
       - caddydata:/data
     depends_on:
       api: {condition: service_healthy}
+      web: {condition: service_healthy}
 
 volumes:
   caddydata:

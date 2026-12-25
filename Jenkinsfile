@@ -34,7 +34,7 @@ pipeline {
         stage('Build') {
             steps {
                 withCredentials([file(credentialsId: 'agenthub-env', variable: 'AGENTHUB_ENV_FILE')]) {
-                    sh 'docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml build api test'
+                    sh 'docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml build api web test web-test'
                 }
             }
         }
@@ -54,7 +54,11 @@ pipeline {
         stage('Test') {
             steps {
                 withCredentials([file(credentialsId: 'agenthub-env', variable: 'AGENTHUB_ENV_FILE')]) {
-                    sh 'docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml run --rm --no-deps test'
+                    sh '''
+                        set -eu
+                        docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml run --rm --no-deps web-test
+                        docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml run --rm --no-deps test
+                    '''
                 }
             }
         }
@@ -66,13 +70,14 @@ pipeline {
                         set -eu
                         # Có AGENTHUB_DOMAIN trong file env thì deploy kèm Caddy (TLS), chỉ mở cổng 80 và 443.
                         set -- -f infra/docker-compose.yml
-                        services=api
+                        services="api web"
                         if grep -q '^AGENTHUB_DOMAIN=[^[:space:]]' "$AGENTHUB_ENV_FILE"; then
                             set -- "$@" -f infra/docker-compose.staging.yml
-                            services="api caddy"
+                            services="api web caddy"
                         fi
                         docker compose --env-file "$AGENTHUB_ENV_FILE" "$@" up -d --wait --wait-timeout 180 $services
                         docker compose --env-file "$AGENTHUB_ENV_FILE" "$@" exec -T api python -c "import urllib.request; assert urllib.request.urlopen('http://127.0.0.1:8000/v1/agents', timeout=5).status == 200"
+                        docker compose --env-file "$AGENTHUB_ENV_FILE" "$@" exec -T web node -e "fetch('http://127.0.0.1:3000/v1/agents').then((r) => process.exit(r.ok ? 0 : 1))"
                         docker compose --env-file "$AGENTHUB_ENV_FILE" "$@" ps
                     '''
                 }
