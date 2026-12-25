@@ -34,6 +34,17 @@ dùng Ollama trên máy developer, `AGENTHUB_MODEL=ollama_chat/qwen2.5:7b` (Apac
 một phút, vượt giới hạn 60 giây của agent. Sau đó mỗi hoá đơn khoảng 30 giây trên CPU, cần 5–6 GB RAM.
 Đừng dùng bản 1.5B (hay bỏ sót tổng tiền) hoặc 3B cho demo (giấy phép nghiên cứu).
 
+### Trên trình duyệt
+
+`web_flow` bấm trên web thật với ba vai, từ nộp agent tới ngắt máy, và báo lỗi nếu trang tràn ngang ở 375 px.
+Cần DB mới có 3 tài khoản demo. Thêm `--shots <thư mục>` để lưu ảnh màn hình.
+
+```powershell
+python -m pip install -r scripts/e2e/requirements-web.txt ./services/review ./packages/sdk-python
+python -m playwright install chromium
+python -m scripts.e2e.web_flow --web-url http://localhost:3000
+```
+
 Muốn giữ máy online để thử web thì chạy [`agenthub host`](../../packages/sdk-python/README.md) trực tiếp.
 
 ## Scenario 1 · disconnect before ACK
