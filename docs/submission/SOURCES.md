@@ -58,7 +58,15 @@ later build can differ.
 | jsonschema, `format-nongpl` extra | 4.26.0 | MIT |
 | PyYAML / rfc8785 | 6.0.5 / 0.1.4 | MIT / Apache-2.0 |
 
-Used for tests only: pytest, Ruff, httpx, openapi-spec-validator, MinIO client. LiteLLM is an
+## Libraries in the web app
+
+| Library | Version | Licence |
+|---|---|---|
+| Next.js / React / SWR / Tailwind CSS | 16.5.3 / 19.3.1 / 2.5.1 / 4.3.5 | MIT |
+| yaml | 2.9.1 | ISC |
+| Be Vietnam Pro font (Fontsource) | 5.3.1 | OFL-1.1 |
+
+Used for tests only: Playwright, Vitest, pytest, Ruff, httpx, openapi-spec-validator, MinIO client. LiteLLM is an
 optional tool on the developer's machine.
 
 ## Services and tools

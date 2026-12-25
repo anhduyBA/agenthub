@@ -3,8 +3,8 @@
 Use synthetic data only. The API covers identity, listing, review, pairing, relay, runs,
 SSE and the simulated ledger. The [full flow script](../scripts/e2e/README.md) rehearses
 steps 2–7 without a browser, using the real [host command](../packages/sdk-python/README.md).
-Filming still needs the public TLS staging server and Thạch's web app. The static OpenAPI mock
-previews screens only. Record
+The [browser flow](../scripts/e2e/README.md) rehearses the same steps on the web app.
+Filming still needs the public TLS staging server. Record
 the build, UTC time and run_id for each take. Never film pairing codes or keys.
 
 ## One successful task

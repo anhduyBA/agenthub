@@ -1,6 +1,6 @@
 # ADR 0004 — Nguồn chuẩn cho bản vòng loại và những chỗ lệch với bộ docx
 
-24/12/2026 · Duy · Chờ nhóm duyệt.
+24/12/2026, cập nhật 25/12/2026 · Duy (tech lead) đã chốt.
 
 ## Bối cảnh
 
@@ -14,7 +14,11 @@ với hợp đồng M0 mà Tâm, Tân và web đã code theo. Theo cả hai thì
 1. **Dạng dữ liệu trên dây** theo M0: [OpenAPI](../../openapi/agenthub.v1.yaml),
    [Run v1](../run-protocol-v1.md) và `packages/contracts`. Tên trường snake_case.
 2. **Quy tắc nghiệp vụ** theo tài liệu 2, khi không trái với M0.
-3. Phân công theo bản 3. API trong tài liệu 7 là bản mở rộng cho giai đoạn sau.
+3. Phân công theo bản 3. API trong tài liệu 7 (docs v2) là đích của bán kết. Web và host vòng loại
+   không gọi theo bản đó. Bảng so sánh: [khác biệt với docs v2](../contract-v2-differences.md).
+4. `LedgerEntry.kind` chỉ có `hold`, `capture`, `release`. Đã bỏ `reversal` vì không có mã nào ghi ra.
+5. BR-26 (khiếu nại được chấp nhận thì người thuê vẫn mất phí sàn 15%) còn chờ nhóm xác nhận. Vòng loại
+   chưa có khiếu nại nên chưa ảnh hưởng tới mã.
 
 | Quy tắc | Cách code vòng loại làm |
 |---|---|

@@ -1,6 +1,6 @@
 # Bàn giao M1 · AgentHub
 
-24/12/2026 · Nhánh `feat/duy/m1-host-relay`
+25/12/2026 · Nhánh `main`
 
 ## 1. Đang có gì
 
@@ -15,7 +15,7 @@ qua lệnh `agenthub host login/serve`. Nhánh này gộp M0, sổ cái, module 
 
 ## 2. Đã kiểm và chưa kiểm
 
-Bộ test trong container như Jenkins chạy: **463 passed, 4 skipped** (kịch bản 2–5 chờ tích hợp).
+Bộ test trong container như Jenkins chạy: **465 passed, 4 skipped** (kịch bản 2–5 chờ tích hợp). Test web: 27 passed.
 
 | Hành vi | Bằng chứng | Trạng thái |
 |---|---|---|
@@ -38,7 +38,7 @@ Bộ test trong container như Jenkins chạy: **463 passed, 4 skipped** (kịch
 | Sao lưu, khôi phục, file hỏng, sổ cái lệch bị từ chối | `infra/backup.sh`, chạy tay trên Compose | PASS |
 | Staging công khai, hai mạng Internet thật | Cần VM và tên miền | CHƯA |
 | Model trả phí sẽ dùng khi quay demo | Cần key của developer | CHƯA |
-| Web | Thạch đang làm | CHƯA |
+| Trọn luồng trên trình duyệt thật với ba vai: nộp, từ chối, duyệt, ghép máy, thuê, chạy, biên lai, huỷ, máy offline, ngắt máy, màn hình 375 px | `web_flow.py`, qua cổng web và qua TLS của Caddy, model giả | PASS |
 | MCP connector, adapter `claude -p` và `codex exec` | Ngoài phạm vi vòng loại theo bản chia việc 3 | CHƯA |
 | Kịch bản 2–5 | Cần broker, MCP, PSP | CHƯA |
 
@@ -71,7 +71,7 @@ Không làm MCP hay adapter claude/codex trước ngày nộp 3/1.
 ### Tân
 
 ```text
-Rebase lên feat/duy/m1-host-relay. Nhánh này đã sửa: khoá điều khoản rental trong DB, thứ tự catalog, online thật, khoá idempotency theo người thuê.
+Tạo nhánh mới từ main. main đã sửa: khoá điều khoản rental trong DB, thứ tự catalog, online thật, khoá idempotency theo người thuê.
 Duy đã sửa thêm, nhờ review: gửi lại cùng Idempotency-Key trả đúng kết quả lúc tạo; accept_disclosure chỉ nhận true;
 version và plan_id tối đa 64 ký tự; ký tự NUL trả 422; earnings cộng bằng SQL; mật khẩu seed riêng theo vai.
 Còn lại: DB dev nào tạo từ revision cũ đã bị sửa nội dung thì xoá volume và migrate lại, đừng nâng tiếp.
@@ -80,11 +80,11 @@ Còn lại: DB dev nào tạo từ revision cũ đã bị sửa nội dung thì 
 ### Thạch
 
 ```text
-Làm apps/web theo openapi/agenthub.v1.yaml và docs/demo-script.md.
-API không bật CORS: cho trình duyệt gọi /v1 cùng origin qua rewrites của Next.js.
-SSE cần header Authorization nên dùng fetch đọc stream, không dùng EventSource. Nối lại bằng Last-Event-ID.
-POST /v1/runs trả 202 cả khi máy offline, hãy đọc trường state. Giữ nguyên Idempotency-Key khi gửi lại.
-Trước nút thuê phải hiện: developer đọc được dữ liệu, giá, và `refund_policy` của agent. Phí huỷ hiện là 0, đọc từ `cancel_charge_percent`, đừng ghi cứng.
+Web đã nằm trong main. Codex và Duy đã sửa thêm, nhờ review: chặn ?next= trỏ ra trang khác, kiểm lại vai qua /v1/auth/me,
+bỏ sự kiện SSE lặp, giữ Idempotency-Key khi ngắt máy, câu phí huỷ theo cancel_charge_percent, chữ dài trên điện thoại.
+GET /v1/agents/{id}/versions đã có. Gọi API theo openapi/agenthub.v1.yaml, không theo docs v2 (docs/contract-v2-differences.md).
+Trước khi mở PR: npm run typecheck, npm test, và python -m scripts.e2e.web_flow --web-url http://localhost:3000.
+Còn lại: chỉnh thiết kế deck, quay demo cùng Duy.
 ```
 
 ### Duy
@@ -95,4 +95,4 @@ Hồ sơ và việc còn thiếu: [docs/submission](submission/README.md).
 ## 4. Cần chốt
 
 1. Ai cấp VM, tên miền và trong ngày nào. Đây là điểm chặn của bản demo xuyên mạng.
-2. Thứ tự merge: nhánh này chứa cả nhánh của Tân và Tâm, nên merge nó thay cho từng nhánh lẻ.
+2. BR-26: người thuê thắng khiếu nại có vẫn mất phí 15% không. Xem [phụ lục](contract-v2-differences.md).
