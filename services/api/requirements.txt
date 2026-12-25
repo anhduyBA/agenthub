@@ -1,0 +1,10 @@
+fastapi>=0.115,<1
+uvicorn>=0.30,<1
+sqlalchemy>=2.1,<2.2
+alembic>=1.20,<2
+psycopg[binary]>=3.3,<4
+argon2-cffi>=25.1,<26
+redis>=7.1,<8
+websockets>=15,<17
+# [format-nongpl]: bản không kéo rfc3987 (GPLv3). Thiếu gói này thì date-time, uri trong outputSchema bị bỏ qua âm thầm.
+jsonschema[format-nongpl]>=4.23,<5

@@ -1,0 +1,15 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "agenthub-review"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["jsonschema>=4.23,<5", "PyYAML>=6,<7", "rfc8785>=0.1.4,<1"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["agenthub_review"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"../../packages/contracts/manifest.v1alpha1.schema.json" = "agenthub_review/manifest.v1alpha1.schema.json"

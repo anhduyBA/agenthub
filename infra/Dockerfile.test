@@ -1,0 +1,21 @@
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /workspace
+
+# Chạy toàn bộ test của repo như bước "Verify M0" trong README.
+# Copy requirements trước để giữ cache pip khi chỉ đổi code.
+COPY requirements-dev.txt .
+COPY services/api/requirements.txt ./services/api/requirements.txt
+# Package review đóng gói kèm schema manifest trong packages/contracts.
+COPY packages/contracts ./packages/contracts
+COPY scripts/e2e/requirements.txt ./scripts/e2e/requirements.txt
+COPY services/review ./services/review
+COPY packages/sdk-python ./packages/sdk-python
+RUN pip install --no-cache-dir -r requirements-dev.txt -r scripts/e2e/requirements.txt ./services/review ./packages/sdk-python
+
+COPY . .
+
+CMD ["sh", "-c", "ruff check . && ruff format --check . && python -m pytest -q -rs"]

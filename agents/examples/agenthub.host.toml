@@ -1,0 +1,15 @@
+# Agents served by `agenthub host serve --config agents/examples/agenthub.host.toml`.
+# Paths are relative to this file. "python" is the interpreter that runs the host.
+# env lists variable names only: set the values in your shell, never here.
+
+max_parallel_tasks = 1
+
+[[agents]]
+manifest = "invoice-extractor/agenthub.yaml"
+command = ["python", "local_process.py", "invoice-extractor"]
+env = ["AGENTHUB_MODEL", "AGENTHUB_MODEL_KEY", "AGENTHUB_FAKE_MODEL"]
+
+[[agents]]
+manifest = "support-reply/agenthub.yaml"
+command = ["python", "local_process.py", "support-reply"]
+env = ["AGENTHUB_MODEL", "AGENTHUB_MODEL_KEY", "AGENTHUB_FAKE_MODEL"]

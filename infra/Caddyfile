@@ -1,0 +1,11 @@
+{$AGENTHUB_DOMAIN} {
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+	# /v1 đi thẳng tới API: Caddy tự chuyển tiếp WebSocket và không đệm text/event-stream.
+	@api path /v1/* /health
+	reverse_proxy @api api:8000
+	reverse_proxy web:3000
+}

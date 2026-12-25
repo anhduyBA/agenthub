@@ -1,0 +1,9 @@
+.git/
+.env*
+.venv*
+**/.venv*
+**/node_modules/
+**/.next/
+**/__pycache__/
+docs (*)/
+docs/*.docx
