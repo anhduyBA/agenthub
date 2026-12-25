@@ -42,6 +42,25 @@ services:
       retries: 5
       start_period: 20s
 
+  web:
+    build:
+      context: ../apps/web
+      args:
+        # Next ghi địa chỉ API vào bản build. Trình duyệt chỉ gọi /v1 cùng origin với web.
+        AGENTHUB_API_URL: http://api:8000
+    image: agenthub-web:local
+    restart: unless-stopped
+    ports:
+      - "${WEB_BIND_HOST:-127.0.0.1}:${WEB_PORT:-3000}:3000"
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
   test:
     profiles: [ci]
     build:
