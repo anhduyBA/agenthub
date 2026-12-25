@@ -1,4 +1,4 @@
-import type { Listing, Manifest, Version } from "./types";
+import type { Manifest, Version } from "./types";
 import type { SubmissionNote } from "./history";
 
 /**
@@ -21,13 +21,12 @@ export async function parseManifest(text: string): Promise<Manifest | string> {
   return value;
 }
 
-export type VersionStatus = "Published" | "In review" | "Rejected" | "Not submitted" | "Submitted";
+export type VersionStatus = "Published" | "In review" | "Rejected" | "Not submitted" | "Status unavailable";
 
-/** Trạng thái một version: ưu tiên lịch sử từ API, sau đó tới catalog công khai. */
-export function statusOf(note: SubmissionNote, history: Version[] | undefined, catalog: Listing[] | undefined): VersionStatus {
+/** Catalog chỉ có bản mới nhất, nên đọc trạng thái từng bản từ lịch sử. */
+export function statusOf(note: SubmissionNote, history: Version[] | undefined): VersionStatus {
   if (!note.version_id) return "Not submitted";
-  if (catalog?.some((a) => a.version_id === note.version_id)) return "Published";
   const version = history?.find((v) => v.version_id === note.version_id);
-  if (!version) return "Submitted";
+  if (!version) return "Status unavailable";
   return version.status === "approved" ? "Published" : version.status === "rejected" ? "Rejected" : "In review";
 }

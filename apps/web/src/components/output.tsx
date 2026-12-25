@@ -18,7 +18,7 @@ function Table({ rows }: { rows: Record<string, unknown>[] }) {
         <tbody>
           {rows.map((row, i) => (
             <tr key={i} className="border-b border-line">
-              {columns.map((c) => <td key={c} className={`py-2 pr-4 align-top ${numeric.has(c) ? "text-right" : ""}`}><Value value={row[c]} /></td>)}
+              {columns.map((c) => <td key={c} className={`py-2 pr-4 align-top ${numeric.has(c) ? "text-right" : ""}`}><Value value={Object.hasOwn(row, c) ? row[c] : undefined} /></td>)}
             </tr>
           ))}
         </tbody>
@@ -42,6 +42,7 @@ function Value({ value }: { value: unknown }): ReactNode {
 
 /** Hiện output của bất kỳ agent nào. Nội dung là văn bản của bên thứ ba, không render HTML. */
 export function Output({ value }: { value: Record<string, unknown> }) {
+  if (!Object.keys(value).length) return <span className="text-muted">None</span>;
   return (
     <dl className="divide-y divide-line">
       {inOrder(Object.keys(value)).map((key) => (

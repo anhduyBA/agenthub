@@ -2,20 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button, Confirm, Copy, Dialog, LoadError, Loading, Notice, Online } from "@/components/ui";
-import { errorText, newKey, post } from "@/lib/api";
+import { errorText, newKey, post, RetryKey } from "@/lib/api";
 import { clock } from "@/lib/format";
 import type { Host, PairingCode } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 
 export function Machines() {
   const [pairing, setPairing] = useState(false);
+  const revokeKey = useRef(new RetryKey());
   const [revoking, setRevoking] = useState<Host | null>(null);
   const [message, setMessage] = useState("");
   // Đang chờ ghép máy thì hỏi dày hơn để cửa sổ tự đóng ngay khi máy vào.
   const { data: hosts, error, mutate } = useApi<Host[]>("/v1/hosts", pairing ? 3_000 : 15_000);
 
   async function revoke(host: Host) {
-    await post(`/v1/hosts/${host.host_id}/revoke`, {}, newKey());
+    await post(`/v1/hosts/${host.host_id}/revoke`, {}, revokeKey.current.for(host.host_id));
     setRevoking(null);
     setMessage(`${host.name} is disconnected.`);
     await mutate();
@@ -100,7 +101,7 @@ function PairDialog({ hosts, onPaired, onClose }: { hosts: Host[]; onPaired: (ho
           <>
             <div className={expired ? "opacity-50" : ""}>
               <p className="text-muted">One-time code</p>
-              <p className="flex items-center gap-2 text-3xl font-bold tracking-wide">{code.pairing_code} {expired ? null : <Copy text={code.pairing_code} what="pairing code" />}</p>
+              <p className="flex flex-wrap items-center gap-2 text-3xl font-bold tracking-wide">{code.pairing_code} {expired ? null : <Copy text={code.pairing_code} what="pairing code" />}</p>
             </div>
             {expired ? <Notice tone="warn">This code has expired. Create a new one.</Notice> : (
               <>

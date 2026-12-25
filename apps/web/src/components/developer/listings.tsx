@@ -5,6 +5,7 @@ import { Button, Confirm, Notice, Online } from "@/components/ui";
 import { ApiError, get, post, RetryKey } from "@/lib/api";
 import { dateTime, money } from "@/lib/format";
 import { remember, type SubmissionNote, useHistory } from "@/lib/history";
+import { session } from "@/lib/session";
 import { parseManifest, statusOf } from "@/lib/manifest";
 import type { Agent, Listing, Manifest, Version } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
@@ -27,8 +28,7 @@ export function Listings() {
 }
 
 function Row({ note, catalog }: { note: SubmissionNote; catalog?: Listing[] }) {
-  // Có trong OpenAPI nhưng API chưa làm (405): lúc đó trạng thái suy từ catalog.
-  const { data: history } = useApi<Version[]>(`/v1/agents/${note.agent_id}/versions`);
+  const { data: history, error } = useApi<Version[]>(note.version_id ? `/v1/agents/${note.agent_id}/versions` : null, 15_000);
   const listing = catalog?.find((a) => a.version_id === note.version_id);
   return (
     <li className="grid items-center gap-3 border-b border-line py-3 sm:grid-cols-[1fr_8rem_7rem]">
@@ -36,7 +36,7 @@ function Row({ note, catalog }: { note: SubmissionNote; catalog?: Listing[] }) {
         <strong className="font-semibold break-words">{note.name}</strong> {note.version}
         <span className="block text-sm text-muted">{note.slug}, {dateTime(note.at)}</span>
       </span>
-      <span className="font-medium">{statusOf(note, history, catalog)}</span>
+      <span className="font-medium">{note.version_id && !history && !error ? "Loading…" : statusOf(note, history)}</span>
       {listing ? <Online online={listing.online} /> : <span />}
     </li>
   );
@@ -81,6 +81,7 @@ function Submit({ agents, catalog }: { agents: SubmissionNote[]; catalog?: Listi
   }
 
   async function submit(manifest: Manifest) {
+    const user = session.get()?.account.user_id;
     const { slug, version, displayName } = manifest.metadata;
     const id = await agentId(slug);
     const note = { agent_id: id, slug, name: displayName, at: Date.now() };
@@ -90,7 +91,7 @@ function Submit({ agents, catalog }: { agents: SubmissionNote[]; catalog?: Listi
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) throw new ApiError(404, "", `The name ${slug} belongs to another developer. Choose another slug.`);
       // Slug đã là của mình nên nhớ lại, để lần sửa sau không đăng ký lại.
-      if (!agents.some((a) => a.agent_id === id)) remember.agent(note);
+      if (session.get()?.account.user_id === user && !agents.some((a) => a.agent_id === id)) remember.agent(note);
       if (error instanceof ApiError && error.code === "conflict") throw new ApiError(409, "", `Version ${version} already exists. Submitted versions cannot change, so raise metadata.version.`);
       throw error;
     }
@@ -113,7 +114,7 @@ function Submit({ agents, catalog }: { agents: SubmissionNote[]; catalog?: Listi
       </p>
       <div className="mt-4 flex flex-wrap items-center gap-4">
         <Button type="submit" disabled={!text.trim()}>Submit for review</Button>
-        <label className="text-sm">
+        <label className="min-w-0 max-w-full text-sm">
           <span className="mr-2 font-medium">Open a file</span>
           <input type="file" accept=".yaml,.yml,.json" onChange={load} className="max-w-full text-muted file:mr-2 file:cursor-pointer file:rounded-md file:border file:border-solid file:border-teal file:bg-white file:px-3 file:py-2 file:font-semibold file:text-pine" />
         </label>

@@ -1,22 +1,26 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type ReactNode, useEffect } from "react";
+import { Fragment, type ReactNode, useEffect } from "react";
 import { HOME, session } from "@/lib/session";
 import { useHydrated } from "@/lib/storage";
-import type { Role } from "@/lib/types";
-import { ButtonLink, Loading } from "./ui";
+import { useApi } from "@/lib/use-api";
+import type { Account, Role } from "@/lib/types";
+import { ButtonLink, LoadError, Loading } from "./ui";
 
 /** Chỉ để điều hướng cho đúng; quyền thật do API kiểm ở từng lời gọi. */
 export function RequireRole({ role, children }: { role: Role; children: ReactNode }) {
   const router = useRouter();
   const hydrated = useHydrated();
-  const account = session.use()?.account;
-  const missing = hydrated && !account;
+  const current = session.use();
+  const { data: account, error, mutate } = useApi<Account>(current ? "/v1/auth/me" : null);
+  const missing = hydrated && !current;
   useEffect(() => {
     if (missing) router.replace(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
   }, [missing, router]);
-  if (!hydrated || !account) return <Loading />;
+  if (!hydrated || !current) return <Loading />;
+  if (!account && error) return <LoadError error={error} onRetry={() => mutate()} />;
+  if (!account) return <Loading />;
   if (account.role !== role)
     return (
       <div className="py-12">
@@ -25,5 +29,5 @@ export function RequireRole({ role, children }: { role: Role; children: ReactNod
         <ButtonLink href={HOME[account.role]}>Go to your home page</ButtonLink>
       </div>
     );
-  return children;
+  return <Fragment key={account.user_id}>{children}</Fragment>;
 }

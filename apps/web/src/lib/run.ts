@@ -37,8 +37,13 @@ export function sseParser(onEvent: (event: StreamEvent) => void): (chunk: string
 
 const wait = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener("abort", () => (clearTimeout(timer), resolve()), { once: true });
+    function done() {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", done);
+      resolve();
+    }
+    const timer = setTimeout(done, ms);
+    signal.addEventListener("abort", done, { once: true });
   });
 
 /**
@@ -60,19 +65,28 @@ export async function watchRun(
         headers: { Accept: "text/event-stream", ...(lastId && { "Last-Event-ID": lastId }) },
         signal,
       });
+      if (signal.aborted) {
+        await response.body?.cancel();
+        return;
+      }
       onConnected(true);
       const feed = sseParser((message) => {
-        if (message.event !== "run") return;
+        if (finished || signal.aborted || message.event !== "run") return;
+        if (lastId && message.id && Number(message.id) <= Number(lastId)) return;
         const run = JSON.parse(message.data) as Run;
         if (message.id) lastId = message.id;
         finished = !isActive(run.state);
         onRun(run);
       });
-      const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        feed(value);
+      const reader = response.body!.pipeThrough(new TextDecoderStream(), { signal }).getReader();
+      try {
+        while (!finished && !signal.aborted) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          feed(value);
+        }
+      } finally {
+        await reader.cancel();
       }
     } catch (error) {
       if (signal.aborted) return;

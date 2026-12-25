@@ -1,20 +1,23 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parse } from "yaml";
-import { ApiError, errorText, newKey, RetryKey } from "./api";
+import { ApiError, errorText, newKey, post, RetryKey } from "./api";
 import { inOrder, label, money } from "./format";
 import { buildInput, KNOWN_INPUTS, parseJsonInput } from "./input";
 import { parseManifest, statusOf } from "./manifest";
-import { chargedMinor } from "./receipt";
+import { cancellation, chargedMinor } from "./receipt";
 import { sseParser, type StreamEvent, watchRun } from "./run";
 import { STATE_LABEL } from "./run-text";
-import { safeNext } from "./session";
-import type { LedgerEntry, Listing, Run, Version } from "./types";
+import { safeNext, session } from "./session";
+import type { LedgerEntry, Run, Version } from "./types";
 
 const root = new URL("../../../../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe("khớp với hợp đồng trong repo", () => {
   it("có nhãn cho mọi trạng thái run", () => {
@@ -82,6 +85,41 @@ describe("SSE", () => {
     expect(link).toEqual([true, false, false, false, true]);
   });
 
+  it("bỏ sự kiện cũ khi nối lại và đóng luồng ngay khi xong", async () => {
+    const cancel = vi.fn();
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response(sse(9, "offered") + sse(10, "running")))
+      .mockResolvedValueOnce(new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(sse(9, "offered") + sse(10, "running") + sse(11, "failed") + sse(12, "running")));
+        },
+        cancel,
+      })));
+    vi.stubGlobal("fetch", fetch);
+    const seen: string[] = [];
+    await watchRun("r", (run) => seen.push(run.state), () => {}, new AbortController().signal, 1);
+    expect(seen).toEqual(["offered", "running", "failed"]);
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it("không cập nhật sau khi rời trang giữa hai sự kiện cùng mẩu", async () => {
+    const abort = new AbortController();
+    const seen = vi.fn(() => abort.abort());
+    vi.stubGlobal("fetch", async () => new Response(sse(1, "running") + sse(2, "failed")));
+    await watchRun("r", seen, () => {}, abort.signal);
+    expect(seen).toHaveBeenCalledOnce();
+  });
+
+  it("ngắt luồng đang chờ dữ liệu khi rời trang", async () => {
+    const abort = new AbortController();
+    const cancel = vi.fn();
+    const fetch = vi.fn(async () => new Response(new ReadableStream({ cancel })));
+    vi.stubGlobal("fetch", fetch);
+    await watchRun("r", () => {}, () => queueMicrotask(() => abort.abort()), abort.signal);
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
   it("không thử lại khi run không tồn tại", async () => {
     const fetch = vi.fn(async () => Response.json({ code: "not_found", message: "Run not found" }, { status: 404 }));
     vi.stubGlobal("fetch", fetch);
@@ -94,7 +132,15 @@ describe("tiền", () => {
   it("đổi theo số chữ số lẻ của từng loại tiền", () => {
     expect(money(500, "USD")).toBe("5.00 USD");
     expect(money(123456, "HKD")).toBe("1,234.56 HKD");
+    expect(money(Number.MAX_SAFE_INTEGER, "USD")).toBe("90,071,992,547,409.91 USD");
     expect(money(500, "JPY")).toBe("500 JPY");
+  });
+
+  it("phí huỷ lấy từ rental và làm tròn nửa lên", () => {
+    const price = { id: "p", mode: "per_successful_run" as const, amountMinor: 501, currency: "USD" };
+    expect(cancellation({ price, cancel_charge_percent: 50 })).toContain("2.51 USD (50%");
+    expect(cancellation({ price, cancel_charge_percent: 0 })).toBe("Cancelling is free.");
+    expect(cancellation({ price: { ...price, amountMinor: 1 }, cancel_charge_percent: 49 })).toBe("Cancelling is free.");
   });
 
   it("số đã thu không gồm phần trả lại khi huỷ muộn", () => {
@@ -131,19 +177,41 @@ describe("manifest", () => {
     for (const bad of ["a: [", "", "a: 1\na: 2", "metadata: {slug: a, version: 1.0}", "a: &x 1\nb: *x"])
       expect(typeof (await parseManifest(bad))).toBe("string");
   });
-  it("suy trạng thái khi API chưa có lịch sử version", () => {
+  it("đọc trạng thái theo đúng version trong lịch sử", () => {
     const note = { agent_id: "a", slug: "s", name: "S", version_id: "v", at: 0 };
-    expect(statusOf({ ...note, version_id: undefined }, undefined, [])).toBe("Not submitted");
-    expect(statusOf(note, undefined, [])).toBe("Submitted");
-    expect(statusOf(note, undefined, [{ version_id: "v" } as Listing])).toBe("Published");
-    expect(statusOf(note, [{ version_id: "v", status: "rejected" } as Version], [])).toBe("Rejected");
+    expect(statusOf({ ...note, version_id: undefined }, undefined)).toBe("Not submitted");
+    expect(statusOf(note, undefined)).toBe("Status unavailable");
+    const versions = ["approved", "pending", "rejected"].map((status) => ({ version_id: status, status } as Version));
+    expect(versions.map((v) => statusOf({ ...note, version_id: v.version_id }, versions))).toEqual(["Published", "In review", "Rejected"]);
   });
 });
 
 it("next chỉ nhận đường dẫn nội bộ", () => {
   expect(safeNext("/tasks/1?a=b", "/x")).toBe("/tasks/1?a=b");
-  for (const bad of [null, "", "tasks", "//evil.test", "/\\evil.test", "https://evil.test", "/\t/evil.test"])
+  for (const bad of [null, "", "tasks", "/x/..//evil.test", "/%2e//evil.test", "/login", "//evil.test", "/\\evil.test", "https://evil.test", "/\t/evil.test"])
     expect(safeNext(bad, "/x")).toBe("/x");
+});
+
+it("401 khi đăng nhập không xoá phiên đang mở ở tab khác", async () => {
+  const account = { user_id: "a", role: "end_user" as const, display_name: "A" };
+  vi.spyOn(session, "get").mockReturnValue({ account, access_token: "a" });
+  const set = vi.spyOn(session, "set");
+  vi.stubGlobal("fetch", async (_: string, init: RequestInit) => {
+    expect(new Headers(init.headers).has("Authorization")).toBe(false);
+    return Response.json({ code: "unauthorized" }, { status: 401 });
+  });
+  await expect(post("/v1/auth/login", {}, newKey())).rejects.toMatchObject({ status: 401 });
+  expect(set).not.toHaveBeenCalled();
+});
+
+it("không ghi kết quả POST cho tài khoản vừa đăng nhập ở tab khác", async () => {
+  const account = { user_id: "a", role: "end_user" as const, display_name: "A" };
+  const get = vi.spyOn(session, "get").mockReturnValue({ account, access_token: "a" });
+  vi.stubGlobal("fetch", async () => {
+    get.mockReturnValue({ account: { ...account, user_id: "b" }, access_token: "b" });
+    return Response.json({ run_id: "r" });
+  });
+  await expect(post("/v1/runs", {}, newKey())).rejects.toThrow(/account changed/);
 });
 
 it("nhãn và câu lỗi", () => {

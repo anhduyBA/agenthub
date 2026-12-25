@@ -48,7 +48,6 @@ Kiểm tra trước khi mở PR: `npm run typecheck && npm test && npm run build
 
 | Thiếu | Web đang làm tạm |
 |---|---|
-| `GET /v1/agents/{id}/versions` có trong OpenAPI nhưng API trả 405 | Console suy "Published" từ catalog. Bản bị từ chối vẫn hiện "Submitted" |
 | API liệt kê rental, run và agent của tôi | Nhớ mã trong trình duyệt, đổi máy thì không thấy |
 | `inputSchema` trong `Listing` | Form có sẵn cho hai agent mẫu, agent khác nhập JSON |
 | API đăng xuất | Chỉ xoá token ở trình duyệt, token còn hạn trên server |

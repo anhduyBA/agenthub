@@ -13,6 +13,7 @@ import type { Listing, Rental } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 
 export default function AgentPage() {
+  const user = session.use()?.account.user_id;
   const { agentId } = useParams<{ agentId: string }>();
   const { data: agent, error, mutate } = useApi<Listing>(`/v1/agents/${encodeURIComponent(agentId)}`, 15_000);
   if (!agent) {
@@ -42,7 +43,7 @@ export default function AgentPage() {
             ]}
           />
         </section>
-        <RentPanel key={agent.version_id} agent={agent} />
+        <RentPanel key={`${user}:${agent.version_id}`} agent={agent} />
       </div>
     </>
   );

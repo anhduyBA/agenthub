@@ -8,6 +8,7 @@ import { ApiError, post, RetryKey } from "@/lib/api";
 import { label, money, retention } from "@/lib/format";
 import { remember, useHistory } from "@/lib/history";
 import { buildInput, KNOWN_INPUTS, parseJsonInput } from "@/lib/input";
+import { cancellation } from "@/lib/receipt";
 import type { JsonSchema, Listing, Rental, Run } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
 
@@ -36,7 +37,6 @@ function NewTask() {
   const name = note?.name ?? listing?.display_name ?? "your rented agent";
   const slug = note?.slug ?? listing?.slug ?? "";
   const price = money(rental.price.amountMinor, rental.price.currency);
-  const cancel = rental.cancel_charge_percent;
   return (
     <>
       <title>New task | AgentHub</title>
@@ -47,7 +47,7 @@ function NewTask() {
       </div>
       <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_22rem]">
         {rental.status === "active" ? (
-          <TaskForm key={slug} rental={rental} name={name} slug={slug} price={price} offline={listing?.online === false} />
+          <TaskForm key={rental.rental_id} rental={rental} name={name} slug={slug} price={price} offline={listing?.online === false} />
         ) : (
           <Notice tone="warn">
             <p className="mb-3">This rental is {rental.status}, so it cannot take new tasks.</p>
@@ -59,7 +59,7 @@ function NewTask() {
           <Terms
             rows={[
               ["Price", `${price} for each successful task`],
-              ["Cancelling", cancel === 0 ? "Free at any time" : `Free until the machine accepts the task, then ${cancel}% of the price`],
+              ["Cancelling", cancellation(rental)],
               ["Platform fee", `${rental.fee_bps / 100}%, taken from the developer's share`],
               ["Your data", `The developer can read it. ${retention(rental.disclosures.dataRetentionDaysOnHost)}.`],
               ["Payment", rental.payment_status === "simulated" ? "Simulated. No real money moves." : label(rental.payment_status)],
@@ -73,7 +73,8 @@ function NewTask() {
 
 function TaskForm({ rental, name, slug, price, offline }: { rental: Rental; name: string; slug: string; price: string; offline: boolean }) {
   const router = useRouter();
-  const schema = Object.hasOwn(KNOWN_INPUTS, slug) ? KNOWN_INPUTS[slug] : undefined;
+  // Catalog có thể đổi trong lúc nhập; giữ form và khoá gửi lại của rental hiện tại.
+  const [schema] = useState(() => Object.hasOwn(KNOWN_INPUTS, slug) ? KNOWN_INPUTS[slug] : undefined);
   const retry = useRef(new RetryKey());
   const [asJson, setAsJson] = useState(!schema);
   const [values, setValues] = useState<Record<string, string>>({});
@@ -86,6 +87,7 @@ function TaskForm({ rental, name, slug, price, offline }: { rental: Rental; name
     if (asJson || !schema) {
       const input = parseJsonInput(json);
       setErrors(input ? {} : { json: "Enter a valid JSON object, for example {\"text\": \"…\"}." });
+      if (!input) document.getElementById("input-json")?.focus();
       setReady(input);
       return;
     }
@@ -113,11 +115,11 @@ function TaskForm({ rental, name, slug, price, offline }: { rental: Rental; name
   return (
     <form onSubmit={check} noValidate className="min-w-0 space-y-6">
       {offline ? (
-        <Notice tone="warn">The developer&apos;s machine is offline. If you submit now, the task will not run and you will not be charged.</Notice>
+        <Notice tone="warn">The developer&apos;s machine is offline. If it is still offline when you submit, the task will not run and you will not be charged.</Notice>
       ) : null}
       {asJson || !schema ? (
         <FieldBox id="input-json" name="Task input (JSON)" hint="Use the input format that this agent's developer published." error={errors.json}>
-          <textarea id="input-json" className="field" rows={12} spellCheck={false} value={json} onChange={(e) => setJson(e.target.value)} aria-invalid={!!errors.json} aria-describedby="input-json-note" />
+          <textarea id="input-json" aria-required className="field" rows={12} spellCheck={false} value={json} onChange={(e) => setJson(e.target.value)} aria-invalid={!!errors.json} aria-describedby="input-json-note" />
         </FieldBox>
       ) : (
         Object.entries(schema.properties ?? {}).map(([key, field]) => (
@@ -146,7 +148,7 @@ function TaskForm({ rental, name, slug, price, offline }: { rental: Rental; name
       </div>
       {ready ? (
         <Confirm title="Submit this task?" action="Submit task" onConfirm={send} onClose={() => setReady(null)}>
-          <p><strong>{price}</strong> is held now. You are charged only if the result passes the checks.</p>
+          <p><strong>{price}</strong> is held now. You pay that amount for a valid result. {cancellation(rental)}</p>
           <p>The developer can read what you submit.</p>
         </Confirm>
       ) : null}

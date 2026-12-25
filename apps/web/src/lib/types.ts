@@ -95,7 +95,7 @@ export type Run = {
 export type LedgerEntry = {
   run_id: string;
   rental_id: string;
-  kind: "hold" | "release" | "capture" | "reversal";
+  kind: "hold" | "release" | "capture";
   currency: string;
   postings: { account: string; side: "debit" | "credit"; amount_minor: number }[];
 };

@@ -7,11 +7,11 @@ export function money(minor: number, currency: string): string {
   } catch {
     // Mã tiền lạ: giữ 2 chữ số.
   }
-  const amount = (minor / 10 ** digits).toLocaleString("en-US", {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  });
-  return `${amount} ${currency}`;
+  // Tách phần lẻ trước khi định dạng để không mất một xu ở sát giới hạn số nguyên.
+  const raw = Math.abs(minor).toString().padStart(digits + 1, "0");
+  const whole = Number(raw.slice(0, raw.length - digits)).toLocaleString("en-US");
+  const fraction = digits ? "." + raw.slice(-digits) : "";
+  return `${minor < 0 ? "-" : ""}${whole}${fraction} ${currency}`;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");

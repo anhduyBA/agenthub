@@ -5,6 +5,7 @@ import { RequireRole } from "@/components/require-role";
 import { ButtonLink } from "@/components/ui";
 import { dateTime } from "@/lib/format";
 import { type RunNote, useHistory } from "@/lib/history";
+import { isActive } from "@/lib/run";
 import { STATE_LABEL } from "@/lib/run-text";
 import type { Run } from "@/lib/types";
 import { useApi } from "@/lib/use-api";
@@ -20,9 +21,9 @@ function Tasks() {
       <title>My tasks | AgentHub</title>
       <h1>My tasks</h1>
       <p className="mt-2 max-w-2xl text-muted">Shows the rentals and tasks you started in this browser.</p>
-      {rentals.length ? (
+      {rentals.length || runs.length ? (
         <>
-          <section className="mt-10">
+          {rentals.length ? <section className="mt-10">
             <h2 className="mb-3">Rented agents</h2>
             <ul className="border-t border-line">
               {rentals.map((r) => (
@@ -32,7 +33,7 @@ function Tasks() {
                 </li>
               ))}
             </ul>
-          </section>
+          </section> : null}
           <section className="mt-10">
             <h2 className="mb-3">Tasks</h2>
             {runs.length ? <ul className="border-t border-line">{runs.map((run) => <TaskRow key={run.run_id} note={run} />)}</ul>
@@ -50,7 +51,7 @@ function Tasks() {
 }
 
 function TaskRow({ note }: { note: RunNote }) {
-  const { data, error } = useApi<Run>(`/v1/runs/${note.run_id}`);
+  const { data, error } = useApi<Run>(`/v1/runs/${note.run_id}`, (run) => !run || isActive(run.state) ? 15_000 : 0);
   return (
     <li className="border-b border-line">
       <Link href={`/tasks/${note.run_id}`} className="flex flex-wrap items-center justify-between gap-3 px-2 py-3 hover:bg-mist">

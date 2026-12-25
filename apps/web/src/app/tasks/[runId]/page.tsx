@@ -9,7 +9,7 @@ import { Button, ButtonLink, Confirm, Copy, LoadError, Loading, Notice, Terms } 
 import { ApiError, post, RetryKey } from "@/lib/api";
 import { clock, money } from "@/lib/format";
 import { useHistory } from "@/lib/history";
-import { chargedMinor } from "@/lib/receipt";
+import { cancellation, chargedMinor } from "@/lib/receipt";
 import { isActive, watchRun } from "@/lib/run";
 import { headline, STATE_LABEL } from "@/lib/run-text";
 import type { LedgerEntry, Rental, Run } from "@/lib/types";
@@ -38,16 +38,15 @@ function useRun(runId: string) {
 function Task({ runId }: { runId: string }) {
   const { events, run, connected, error, retry } = useRun(runId);
   const note = useHistory().runs.find((r) => r.run_id === runId);
-  const { data: rental } = useApi<Rental>(run ? `/v1/rentals/${run.rental_id}` : null);
+  const { data: rental, error: rentalError, mutate: reloadRental } = useApi<Rental>(run ? `/v1/rentals/${run.rental_id}` : null);
   const done = !!run && !isActive(run.state);
-  const { data: ledger, error: ledgerError } = useApi<LedgerEntry[]>(done ? `/v1/ledger?run_id=${encodeURIComponent(runId)}` : null);
+  const { data: ledger, error: ledgerError, mutate: reloadLedger } = useApi<LedgerEntry[]>(done ? `/v1/ledger?run_id=${encodeURIComponent(runId)}` : null);
   const [cancelling, setCancelling] = useState(false);
   const cancelKey = useRef(new RetryKey());
 
   if (error) return <LoadError error={error} onRetry={retry} />;
   if (!run) return connected ? <Loading /> : <Notice tone="warn">Reconnecting…</Notice>;
 
-  const price = rental && money(rental.price.amountMinor, rental.price.currency);
   async function cancel() {
     try {
       await post(`/v1/runs/${encodeURIComponent(runId)}/cancel`, {}, cancelKey.current.for({}));
@@ -64,7 +63,7 @@ function Task({ runId }: { runId: string }) {
       <p className="text-muted">{note?.name ?? "Task"}</p>
       <h1 aria-live="polite">{headline(run)}</h1>
       <p className="mt-2 text-lg">
-        <Charge run={run} ledger={ledger} failed={!!ledgerError} price={price} />
+        <Charge run={run} ledger={ledger} failed={!!ledgerError} rental={rental} />
       </p>
       <div className="mt-8"><Route developer="Developer's machine" online={!["unavailable", "interrupted"].includes(run.state)} at={placeOf(run.state)} /></div>
       {!connected && !done ? <div className="mt-4"><Notice tone="warn">Reconnecting…</Notice></div> : null}
@@ -79,7 +78,10 @@ function Task({ runId }: { runId: string }) {
       ) : null}
 
       <div className="mt-10 grid gap-10 lg:grid-cols-2">
-        {ledger ? <Receipt ledger={ledger} /> : null}
+        {ledger?.length ? <Receipt ledger={ledger} /> : null}
+        {done && !ledger?.length && (ledgerError || ledger?.length === 0) ? (
+          <Notice tone="warn">Receipt unavailable. <Button look="secondary" onClick={() => reloadLedger()}>Retry</Button></Notice>
+        ) : null}
         <Log events={events} />
       </div>
 
@@ -89,18 +91,16 @@ function Task({ runId }: { runId: string }) {
             <ButtonLink href={`/rentals/${run.rental_id}/new-task`}>{run.state === "succeeded" ? "New task" : "Try again"}</ButtonLink>
             <ButtonLink look="secondary" href="/tasks">Back to my tasks</ButtonLink>
           </>
-        ) : <Button look="danger" onClick={() => setCancelling(true)}>Cancel task</Button>}
+        ) : !rental && rentalError ? (
+          <LoadError error={rentalError} onRetry={() => reloadRental()} />
+        ) : <Button look="danger" disabled={!rental} onClick={() => setCancelling(true)}>{rental ? "Cancel task" : "Loading cancellation terms…"}</Button>}
       </div>
       <p className="mt-8 text-sm text-muted">Task ID <code className="break-all">{runId}</code> <Copy text={runId} what="task ID" /></p>
 
       {cancelling && !done && rental ? (
         <Confirm title="Cancel this task?" action="Cancel task" look="danger" onConfirm={cancel} onClose={() => setCancelling(false)}>
           <p>The agent stops and you will not get a result.</p>
-          <p>
-            {rental.cancel_charge_percent === 0
-              ? `Cancelling is free. The ${price} hold is released.`
-              : `Cancelling is free until the machine accepts the task. After that you pay ${rental.cancel_charge_percent}% of ${price}.`}
-          </p>
+          <p>{cancellation(rental)}</p>
         </Confirm>
       ) : null}
     </>
@@ -108,15 +108,17 @@ function Task({ runId }: { runId: string }) {
 }
 
 /** Số tiền đã thu lấy từ sổ cái, không suy từ giá: huỷ muộn có thể chỉ thu một phần. */
-function Charge({ run, ledger, failed, price }: { run: Run; ledger?: LedgerEntry[]; failed: boolean; price?: string }) {
+function Charge({ run, ledger, failed, rental }: { run: Run; ledger?: LedgerEntry[]; failed: boolean; rental?: Rental }) {
   if (run.payment_status === "captured") {
     const charged = ledger && chargedMinor(ledger);
     if (charged) return `You were charged ${money(charged.amount, charged.currency)}.`;
-    return failed ? "You were charged. The receipt could not be loaded." : "Loading your receipt…";
+    return failed || ledger ? "You were charged. The receipt could not be loaded." : "Loading your receipt…";
   }
   if (run.payment_status === "released") return "You were not charged.";
   if (run.payment_status === "declined") return "Your payment was declined. You were not charged.";
-  return `${price ?? "Your payment"} is on hold. You are charged only if the result passes the checks.`;
+  if (run.payment_status === "pending") return "Your payment is pending.";
+  if (!rental) return "Your payment is on hold.";
+  return `${money(rental.price.amountMinor, rental.price.currency)} is on hold. ${cancellation(rental)}`;
 }
 
 function Progress({ run }: { run: Run }) {
@@ -136,13 +138,13 @@ function Progress({ run }: { run: Run }) {
   );
 }
 
-const ENTRY = { hold: "Held", release: "Hold released", capture: "Settled", reversal: "Reversed" };
+const ENTRY = { hold: "Held", release: "Hold released", capture: "Charged" };
 const ACCOUNT: Record<string, string> = { developer: "To the developer", platform: "AgentHub fee", payer: "Back to you" };
 
 function Receipt({ ledger }: { ledger: LedgerEntry[] }) {
   const rows = ledger.flatMap((entry): [string, string][] => {
     const credits = entry.postings.filter((p) => p.side === "credit");
-    const sum = credits.reduce((n, p) => n + p.amount_minor, 0);
+    const sum = chargedMinor([entry])?.amount ?? credits.reduce((n, p) => n + p.amount_minor, 0);
     const split = entry.kind === "capture" ? credits : [];
     return [
       [ENTRY[entry.kind], money(sum, entry.currency)],

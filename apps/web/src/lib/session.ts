@@ -16,7 +16,8 @@ export function safeNext(next: string | null, fallback: string): string {
   if (!next?.startsWith("/")) return fallback;
   try {
     const url = new URL(next, "http://internal.invalid");
-    return url.origin === "http://internal.invalid" ? url.pathname + url.search : fallback;
+    if (url.origin !== "http://internal.invalid" || url.pathname.startsWith("//") || url.pathname === "/login") return fallback;
+    return url.pathname + url.search;
   } catch {
     return fallback;
   }

@@ -53,6 +53,7 @@ export class RetryKey {
   }
 
   clear(): void {
+    this.body = "";
     this.key = "";
   }
 }
@@ -68,7 +69,7 @@ export async function toError(response: Response): Promise<ApiError> {
 
 /** Mọi lời gọi có token đi qua đây: 401 nghĩa là phiên hết hạn. */
 export async function authFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  const token = session.get()?.access_token;
+  const token = path === "/v1/auth/login" ? undefined : session.get()?.access_token;
   const headers = new Headers(init.headers);
   if (token) headers.set("Authorization", `Bearer ${token}`);
   const response = await fetch(path, { ...init, headers, cache: "no-store" });
@@ -83,10 +84,14 @@ export async function get<T>(path: string): Promise<T> {
 }
 
 export async function post<T>(path: string, body: unknown, key: string): Promise<T> {
+  const user = session.get()?.account.user_id;
   const response = await authFetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json", "Idempotency-Key": key },
     body: JSON.stringify(body),
   });
-  return response.json();
+  const result = await response.json();
+  // Tab khác vừa đổi tài khoản: không ghi lịch sử vào tài khoản mới.
+  if (session.get()?.account.user_id !== user) throw new ApiError(409, "", "The account changed. Please reload.");
+  return result;
 }
