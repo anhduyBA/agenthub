@@ -1,6 +1,14 @@
 pipeline {
     agent { label 'built-in' }
 
+    environment {
+        // Cổng trên VPS. Nginx Proxy Manager dùng mạng Docker với web:3000 và api:8000.
+        WEB_BIND_HOST = '127.0.0.1'
+        WEB_PORT = '42731'
+        API_BIND_HOST = '127.0.0.1'
+        API_PORT = '42732'
+    }
+
     options {
         disableConcurrentBuilds()
         skipDefaultCheckout(true)
@@ -68,17 +76,14 @@ pipeline {
                 withCredentials([file(credentialsId: 'cuocthi-env', variable: 'AGENTHUB_ENV_FILE')]) {
                     sh '''
                         set -eu
-                        # Có AGENTHUB_DOMAIN trong file env thì deploy kèm Caddy (TLS), chỉ mở cổng 80 và 443.
-                        set -- -f infra/docker-compose.yml
-                        services="api web"
-                        if grep -q '^AGENTHUB_DOMAIN=[^[:space:]]' "$AGENTHUB_ENV_FILE"; then
-                            set -- "$@" -f infra/docker-compose.staging.yml
-                            services="api web caddy"
-                        fi
-                        docker compose --env-file "$AGENTHUB_ENV_FILE" "$@" up -d --wait --wait-timeout 180 $services
-                        docker compose --env-file "$AGENTHUB_ENV_FILE" "$@" exec -T api python -c "import urllib.request; assert urllib.request.urlopen('http://127.0.0.1:8000/v1/agents', timeout=5).status == 200"
-                        docker compose --env-file "$AGENTHUB_ENV_FILE" "$@" exec -T web node -e "fetch('http://127.0.0.1:3000/v1/agents').then((r) => process.exit(r.ok ? 0 : 1))"
-                        docker compose --env-file "$AGENTHUB_ENV_FILE" "$@" ps
+                        # Nginx Proxy Manager xử lý TLS, không khởi động Caddy trên cổng 80/443.
+                        agenthub_compose() {
+                            docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml "$@"
+                        }
+                        agenthub_compose up -d --wait --wait-timeout 180 api web
+                        agenthub_compose exec -T api python -c "import urllib.request; assert urllib.request.urlopen('http://127.0.0.1:8000/v1/agents', timeout=5).status == 200"
+                        agenthub_compose exec -T web node -e "fetch('http://127.0.0.1:3000/v1/agents').then((r) => process.exit(r.ok ? 0 : 1))"
+                        agenthub_compose ps
                     '''
                 }
             }
