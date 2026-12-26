@@ -2,10 +2,10 @@ pipeline {
     agent { label 'built-in' }
 
     environment {
-        // Cổng trên VPS. Nginx Proxy Manager dùng mạng Docker với web:3000 và api:8000.
-        WEB_BIND_HOST = '127.0.0.1'
+        // Nginx Proxy Manager dùng IP VPS. Giới hạn hai cổng này cho nguồn proxy tại firewall.
+        WEB_BIND_HOST = '0.0.0.0'
         WEB_PORT = '42731'
-        API_BIND_HOST = '127.0.0.1'
+        API_BIND_HOST = '0.0.0.0'
         API_PORT = '42732'
     }
 
