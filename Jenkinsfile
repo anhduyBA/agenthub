@@ -2,6 +2,7 @@ pipeline {
     agent { label 'built-in' }
 
     environment {
+        COMPOSE_FILE = 'infra/docker-compose.yml:infra/docker-compose.jenkins.yml'
         // Nginx Proxy Manager gọi agenthub-web-1:3000 và agenthub-api-1:8000 qua Docker.
         WEB_BIND_HOST = '127.0.0.1'
         WEB_PORT = '42731'
@@ -35,7 +36,7 @@ pipeline {
                         set -eu
                         docker version
                         docker compose version
-                        docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml config --quiet
+                        docker compose --env-file "$AGENTHUB_ENV_FILE" config --quiet
                     '''
                 }
             }
@@ -44,7 +45,7 @@ pipeline {
         stage('Build') {
             steps {
                 withCredentials([file(credentialsId: 'cuocthi-env', variable: 'AGENTHUB_ENV_FILE')]) {
-                    sh 'docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml build api web test web-test'
+                    sh 'docker compose --env-file "$AGENTHUB_ENV_FILE" build api web test web-test'
                 }
             }
         }
@@ -54,8 +55,9 @@ pipeline {
                 withCredentials([file(credentialsId: 'cuocthi-env', variable: 'AGENTHUB_ENV_FILE')]) {
                     sh '''
                         set -eu
-                        docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml up -d --wait --wait-timeout 180 postgres redis minio
-                        docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/init-vector.sql'
+                        docker compose --env-file "$AGENTHUB_ENV_FILE" up -d --wait --wait-timeout 180 postgres redis minio
+                        # Truyền SQL từ workspace Jenkins qua stdin cho cả DB mới và DB đã có dữ liệu.
+                        docker compose --env-file "$AGENTHUB_ENV_FILE" exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f -' < infra/init-vector.sql
                     '''
                 }
             }
@@ -66,8 +68,8 @@ pipeline {
                 withCredentials([file(credentialsId: 'cuocthi-env', variable: 'AGENTHUB_ENV_FILE')]) {
                     sh '''
                         set -eu
-                        docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml run --rm --no-deps web-test
-                        docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml run --rm --no-deps test
+                        docker compose --env-file "$AGENTHUB_ENV_FILE" run --rm --no-deps web-test
+                        docker compose --env-file "$AGENTHUB_ENV_FILE" run --rm --no-deps test
                     '''
                 }
             }
@@ -80,7 +82,7 @@ pipeline {
                         set -eu
                         # Nginx Proxy Manager xử lý TLS, không khởi động Caddy trên cổng 80/443.
                         agenthub_compose() {
-                            docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml "$@"
+                            docker compose --env-file "$AGENTHUB_ENV_FILE" "$@"
                         }
                         npm_container="${NPM_CONTAINER:-nginx-proxy-manager}"
                         docker network inspect "$PROXY_NETWORK" >/dev/null 2>&1 || docker network create "$PROXY_NETWORK"
