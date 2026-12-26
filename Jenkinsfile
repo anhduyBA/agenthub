@@ -20,7 +20,7 @@ pipeline {
 
         stage('Validate') {
             steps {
-                withCredentials([file(credentialsId: 'agenthub-env', variable: 'AGENTHUB_ENV_FILE')]) {
+                withCredentials([file(credentialsId: 'cuocthi-env', variable: 'AGENTHUB_ENV_FILE')]) {
                     sh '''
                         set -eu
                         docker version
@@ -33,7 +33,7 @@ pipeline {
 
         stage('Build') {
             steps {
-                withCredentials([file(credentialsId: 'agenthub-env', variable: 'AGENTHUB_ENV_FILE')]) {
+                withCredentials([file(credentialsId: 'cuocthi-env', variable: 'AGENTHUB_ENV_FILE')]) {
                     sh 'docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml build api web test web-test'
                 }
             }
@@ -41,7 +41,7 @@ pipeline {
 
         stage('Start dependencies') {
             steps {
-                withCredentials([file(credentialsId: 'agenthub-env', variable: 'AGENTHUB_ENV_FILE')]) {
+                withCredentials([file(credentialsId: 'cuocthi-env', variable: 'AGENTHUB_ENV_FILE')]) {
                     sh '''
                         set -eu
                         docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml up -d --wait --wait-timeout 180 postgres redis minio
@@ -53,7 +53,7 @@ pipeline {
 
         stage('Test') {
             steps {
-                withCredentials([file(credentialsId: 'agenthub-env', variable: 'AGENTHUB_ENV_FILE')]) {
+                withCredentials([file(credentialsId: 'cuocthi-env', variable: 'AGENTHUB_ENV_FILE')]) {
                     sh '''
                         set -eu
                         docker compose --env-file "$AGENTHUB_ENV_FILE" -f infra/docker-compose.yml run --rm --no-deps web-test
@@ -65,7 +65,7 @@ pipeline {
 
         stage('Deploy and verify') {
             steps {
-                withCredentials([file(credentialsId: 'agenthub-env', variable: 'AGENTHUB_ENV_FILE')]) {
+                withCredentials([file(credentialsId: 'cuocthi-env', variable: 'AGENTHUB_ENV_FILE')]) {
                     sh '''
                         set -eu
                         # Có AGENTHUB_DOMAIN trong file env thì deploy kèm Caddy (TLS), chỉ mở cổng 80 và 443.
