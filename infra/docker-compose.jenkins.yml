@@ -1,0 +1,6 @@
+# Docker host có thể không thấy workspace Jenkins để mount init-vector.sql.
+# Jenkinsfile truyền SQL qua stdin sau khi PostgreSQL sẵn sàng.
+services:
+  postgres:
+    volumes: !override
+      - pgdata:/var/lib/postgresql/data
